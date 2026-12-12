@@ -25,12 +25,9 @@ class DashboardMetrics
             ->whereDate('activity_date', '>=', $start->toDateString())
             ->whereDate('activity_date', '<=', $today->toDateString())
             ->orderBy('activity_date')
-            ->get(['id', 'activity_date', 'verified_steps']);
+            ->get(['id', 'activity_date', 'verified_steps', 'verified_at']);
 
-        $recordByDate = $records->keyBy(fn (StepRecord $record): string => $record->activity_date->toDateString());
-        $todayRecord = $records->first(
-            fn (StepRecord $record): bool => $record->activity_date->toDateString() === $today->toDateString(),
-        );
+        $summary = WalkingSummary::fromRecords($user, $records, $today);
         $wallet = PointWallet::query()->whereBelongsTo($user)->first();
 
         $todayPoints = (int) PointTransaction::query()
@@ -55,13 +52,12 @@ class DashboardMetrics
             ->limit(5)
             ->get(['id', 'evidence_date', 'confirmed_steps', 'status', 'risk_level', 'created_at']);
 
-        $dailyGoal = max(1, $user->daily_step_goal);
-        $todaySteps = $todayRecord->verified_steps ?? 0;
-
         return [
-            'todaySteps' => $todaySteps,
-            'dailyGoal' => $dailyGoal,
-            'goalPercent' => min(100, (int) round(($todaySteps / $dailyGoal) * 100)),
+            'walkingSummary' => $summary,
+            'unread' => $user->unreadNotifications()->count(),
+            'todaySteps' => $summary->todaySteps,
+            'dailyGoal' => $summary->goal,
+            'goalPercent' => min(100, (int) round(($summary->todaySteps / $summary->goal) * 100)),
             'todayPoints' => $todayPoints,
             'availablePoints' => $wallet->available_points ?? 0,
             'lifetimePoints' => $wallet->lifetime_earned_points ?? 0,
@@ -69,7 +65,10 @@ class DashboardMetrics
             'streak' => $this->streak($records, $today),
             'pendingEvidenceCount' => $pendingEvidenceCount,
             'latestEvidences' => $latestEvidences,
-            'chart' => $this->chart($recordByDate, $start, $today),
+            'chart' => [
+                'labels' => array_map(fn (int $i) => $start->addDays($i)->format('d/m'), array_keys($summary->days)),
+                'values' => $summary->days,
+            ],
         ];
     }
 
@@ -108,22 +107,5 @@ class DashboardMetrics
         }
 
         return $streak;
-    }
-
-    /**
-     * @param  Collection<string, StepRecord>  $recordByDate
-     * @return array{labels: list<string>, values: list<int>}
-     */
-    private function chart(Collection $recordByDate, CarbonImmutable $start, CarbonImmutable $today): array
-    {
-        $labels = [];
-        $values = [];
-
-        for ($date = $start; $date->lessThanOrEqualTo($today); $date = $date->addDay()) {
-            $labels[] = $date->format('d/m');
-            $values[] = $recordByDate->get($date->toDateString())->verified_steps ?? 0;
-        }
-
-        return ['labels' => $labels, 'values' => $values];
     }
 }

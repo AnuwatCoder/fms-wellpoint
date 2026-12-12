@@ -51,7 +51,7 @@ Initial step rules effective for 2027 (พ.ศ. 2570): 0–2,999 = 0; 3,000–4,
 | Table | Purpose | Important constraints and indexes |
 |---|---|---|
 | `notifications` | Laravel database notifications | UUID PK, polymorphic recipient, read index |
-| `push_subscriptions` | Per-device Web Push credentials | unique endpoint hash; secrets stored as text for later encrypted casts/service |
+| `push_subscriptions` | Per-device Web Push credentials | unique endpoint hash; endpoint and credentials use encrypted casts |
 | `fraud_alerts` | Explainable risk flags and review outcome | polymorphic subject, risk/status/date indexes |
 | `audit_logs` | Append-only actor/action/change context | polymorphic target, request UUID, actor/event/date indexes, no updated timestamp |
 | `consent_records` | Versioned PDPA decisions | unique user/type/document version, document SHA-256 |
@@ -62,5 +62,20 @@ Initial step rules effective for 2027 (พ.ศ. 2570): 0–2,999 = 0; 3,000–4,
 - JSONB is used for dynamic rule/configuration payloads.
 - Enums compile to constrained values for supported drivers.
 - Numeric and cross-column `CHECK` constraints are added on PostgreSQL.
-- Later wallet/reward services must select wallet and reward rows with `FOR UPDATE` inside one transaction.
+- Wallet and reward services select wallet and reward rows with `FOR UPDATE` inside one transaction.
 - Application tests use SQLite in memory for speed; PostgreSQL migration and concurrency tests are required before production release.
+
+## Phase 5 — Evidence lifecycle and privacy requests
+
+| Table | Lifecycle |
+|---|---|
+| `step_evidences`, `activity_submissions` | Nullable `evidence_removed_at` marks detachment. An index with `reviewed_at` supports retention scans. A detached step file has an empty path and retains its unique SHA-256 for duplicate detection. A detached activity file has a null path and null image hash. |
+| `evidence_file_deletions` | Unique private path and creation timestamp. Created atomically with detachment or account deletion. Removed after file cleanup succeeds. |
+| `account_deletion_requests` | Indexed by member and resolution time. The member reference is nullable on deletion. Resolution holds a timestamp and external case reference only. |
+
+The migration also indexes member/day/type on point transactions, member/status/challenge on participants, member/activity/status/time on submissions, and lifetime earned points on wallets. See [retention operations](ADMIN_MANUAL.md).
+
+## Phase 6.1 — AI usage
+
+- `ai_usage_days` holds the request count and charged or reserved tokens per project-local date. Admission locks the row for that date.
+- `ai_usage_logs` records request metadata, status and reported or reserved token counts. The actor reference becomes null on deletion. See [AI usage and limits](PHASE_6_1.md).

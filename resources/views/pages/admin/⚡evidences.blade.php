@@ -99,12 +99,12 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-7xl pb-20 lg:pb-4">
+<div class="mx-auto w-full max-w-6xl">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-sm font-semibold text-brand-700 dark:text-brand-300">ADMIN REVIEW</p>
-                <h1 class="mt-1 text-2xl font-bold sm:text-3xl">ศูนย์ตรวจสอบหลักฐาน</h1>
-                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">หลักฐานความเสี่ยงสูงจะแสดงก่อน พร้อม audit trail ทุกการตัดสินใจ</p>
+                <p class="text-sm font-semibold text-indigo-700 dark:text-indigo-300">ผู้ดูแลระบบ</p>
+                <h1 class="health-title mt-1">ศูนย์ตรวจสอบหลักฐาน</h1>
+                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">เรียงหลักฐานความเสี่ยงสูงก่อน ระบบบันทึกประวัติการตรวจทุกครั้ง</p>
             </div>
             @can('reports.export')
                 <flux:button :href="route('admin.evidences.export', array_filter(['status' => $status, 'risk' => $risk]))" icon="arrow-down-tray" variant="outline">ส่งออก CSV</flux:button>
@@ -119,14 +119,14 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                 ['label' => 'สมาชิกมีข้อมูลวันนี้', 'value' => $this->metrics['activeMembers'], 'color' => 'text-sky-600'],
                 ['label' => 'WellPoint วันนี้', 'value' => $this->metrics['pointsToday'], 'color' => 'text-brand-600'],
             ] as $metric)
-                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <article class="health-card p-4! last:col-span-2 lg:last:col-span-1">
                     <p class="text-xs text-slate-500 dark:text-slate-400">{{ $metric['label'] }}</p>
                     <p class="mt-2 text-2xl font-bold tabular-nums {{ $metric['color'] }}">{{ number_format($metric['value']) }}</p>
                 </article>
             @endforeach
         </section>
 
-        <section class="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section class="health-card mt-5">
             <div class="grid gap-3 md:grid-cols-3">
                 <flux:input wire:model.live.debounce.350ms="search" type="search" label="ค้นหาสมาชิก" placeholder="ชื่อ อีเมล หรือรหัสบุคลากร" />
                 <flux:select wire:model.live="status" label="สถานะ">
@@ -149,15 +149,20 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                     <p class="mt-3 font-medium">ไม่พบหลักฐานตามตัวกรอง</p>
                 </div>
             @else
-                <div class="mt-6 grid gap-4 lg:grid-cols-2">
+                <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
                     @foreach ($this->evidences as $evidence)
                         <article class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800" wire:key="review-{{ $evidence->id }}">
-                            <div class="grid sm:grid-cols-[11rem_1fr]">
-                                <a href="{{ route('steps.evidence.file', $evidence) }}" target="_blank" class="group relative min-h-44 overflow-hidden bg-slate-100 dark:bg-slate-950">
-                                    <img src="{{ route('steps.evidence.file', $evidence) }}" alt="หลักฐานของ {{ $evidence->user->name }}" class="absolute inset-0 size-full object-cover transition group-hover:scale-105" loading="lazy">
-                                    <span class="absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-1 text-xs text-white">เปิดภาพเต็ม</span>
-                                </a>
-                                <div class="p-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-[minmax(9rem,34%)_minmax(0,1fr)]">
+                                @if ($evidence->file_path)
+                                    @php($imageUrl = URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]))
+                                    <a href="{{ $imageUrl }}" target="_blank" class="group relative min-h-44 overflow-hidden bg-slate-100 dark:bg-slate-950">
+                                        <img src="{{ $imageUrl }}" alt="หลักฐานของ {{ $evidence->user->name }}" class="absolute inset-0 size-full object-contain pb-9" loading="lazy">
+                                        <span class="absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-1 text-xs text-white">เปิดภาพเต็ม</span>
+                                    </a>
+                                @else
+                                    <span class="p-2 text-xs text-slate-500">ลบภาพแล้ว</span>
+                                @endif
+                                <div class="min-w-0 p-4">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="min-w-0">
                                             <h2 class="truncate font-bold">{{ $evidence->user->name }}</h2>
@@ -172,14 +177,20 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                                         <div><dt class="text-xs text-slate-500">ยืนยัน</dt><dd class="mt-1 font-bold tabular-nums">{{ number_format($evidence->confirmed_steps) }} ก้าว</dd></div>
                                         <div><dt class="text-xs text-slate-500">OCR</dt><dd class="mt-1 font-semibold tabular-nums">{{ $evidence->ocr_steps === null ? '—' : number_format($evidence->ocr_steps).' ก้าว' }}</dd></div>
                                         <div><dt class="text-xs text-slate-500">วันที่</dt><dd class="mt-1">{{ $evidence->evidence_date->format('d/m/Y') }}</dd></div>
+                                        <div><dt class="text-xs text-slate-500">วันที่จาก OCR</dt><dd class="mt-1">{{ $evidence->ocr_date?->format('d/m/Y') ?? '—' }}</dd></div>
                                         <div><dt class="text-xs text-slate-500">Risk score</dt><dd class="mt-1 tabular-nums">{{ number_format((float) $evidence->risk_score, 0) }}/100</dd></div>
                                     </dl>
                                 </div>
                             </div>
 
-                            @if ($evidence->status === StepEvidenceStatus::Pending)
-                                <div class="border-t border-slate-200 p-4 dark:border-slate-800">
-                                    <flux:textarea wire:model="reviewNotes.{{ $evidence->id }}" label="หมายเหตุ/เหตุผล" rows="2" placeholder="จำเป็นเมื่อไม่อนุมัติ" />
+                            @if ($evidence->status === StepEvidenceStatus::Pending && $evidence->user_id === auth()->id())
+                                <p class="p-4 text-sm">รอผู้ดูแลคนอื่นตรวจสอบ</p>
+                            @elseif ($evidence->status === StepEvidenceStatus::Pending)
+                                <div data-assistant-form class="border-t border-slate-200 p-4 dark:border-slate-800">
+                                    <x-admin-assistant kind="steps" :item="$evidence" />
+                                    <div data-review-note class="mt-3">
+                                        <flux:textarea wire:model="reviewNotes.{{ $evidence->id }}" label="หมายเหตุ/เหตุผล" rows="2" placeholder="จำเป็นเมื่อไม่อนุมัติ" />
+                                    </div>
                                     <div class="mt-3 grid grid-cols-2 gap-2">
                                         <flux:button wire:click="approve({{ $evidence->id }})" wire:confirm="ยืนยันอนุมัติหลักฐานนี้?" variant="primary" class="justify-center">อนุมัติ</flux:button>
                                         <flux:button wire:click="reject({{ $evidence->id }})" wire:confirm="ยืนยันไม่อนุมัติหลักฐานนี้?" variant="danger" class="justify-center">ไม่อนุมัติ</flux:button>

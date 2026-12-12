@@ -3,7 +3,16 @@
 return [
     'display_timezone' => env('FMS_DISPLAY_TIMEZONE', 'Asia/Bangkok'),
 
+    'vapid' => [
+        'subject' => env('VAPID_SUBJECT', env('APP_URL')),
+        'publicKey' => env('VAPID_PUBLIC_KEY'),
+        'privateKey' => env('VAPID_PRIVATE_KEY'),
+    ],
+
+    'slow_request_ms' => (int) env('FMS_SLOW_REQUEST_MS', 1500),
+
     'evidence' => [
+        'retention_days' => env('FMS_EVIDENCE_RETENTION_DAYS'),
         'max_size_kilobytes' => 5_120,
         'max_steps' => 200_000,
         'providers' => [

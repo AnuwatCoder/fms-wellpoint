@@ -20,6 +20,7 @@ class ReviewStepEvidence
     {
         return DB::transaction(function () use ($reviewer, $evidence, $note): StepEvidence {
             $lockedEvidence = StepEvidence::query()->lockForUpdate()->findOrFail($evidence->id);
+            abort_unless($reviewer->can('evidences.review') && $lockedEvidence->user_id !== $reviewer->id, 403);
 
             if ($lockedEvidence->status === StepEvidenceStatus::Approved) {
                 return $lockedEvidence;
@@ -80,6 +81,7 @@ class ReviewStepEvidence
     {
         return DB::transaction(function () use ($reviewer, $evidence, $note): StepEvidence {
             $lockedEvidence = StepEvidence::query()->lockForUpdate()->findOrFail($evidence->id);
+            abort_unless($reviewer->can('evidences.review') && $lockedEvidence->user_id !== $reviewer->id, 403);
 
             if ($lockedEvidence->status === StepEvidenceStatus::Rejected) {
                 return $lockedEvidence;
@@ -117,10 +119,10 @@ class ReviewStepEvidence
             'auditable_id' => $evidence->id,
             'event' => 'step_evidence.'.$status->value,
             'old_values' => ['status' => StepEvidenceStatus::Pending->value],
-            'new_values' => ['status' => $status->value, 'review_note' => $note],
+            'new_values' => ['status' => $status->value, 'has_note' => filled($note)],
             'ip_address' => request()->ip(),
             'user_agent' => Str::limit((string) request()->userAgent(), 1000, ''),
-            'request_id' => Str::uuid(),
+            'request_id' => request()->attributes->get('wellpoint_request_id') ?? Str::uuid(),
         ]);
     }
 }

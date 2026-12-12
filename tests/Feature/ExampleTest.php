@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,6 +17,16 @@ class ExampleTest extends TestCase
         $response->assertOk()
             ->assertSee('ทุกก้าวมีความหมาย')
             ->assertSee('ข้อมูลสุขภาพเป็นของคุณ')
-            ->assertSee('Phase 3');
+            ->assertSee('Phase 6.3');
+    }
+
+    public function test_signed_in_members_can_open_the_dashboard_from_home(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('href="'.route('dashboard').'"', false)
+            ->assertSee('ไปยังหน้าหลัก')
+            ->assertDontSee('สมัครเข้าร่วมโครงการ');
     }
 }

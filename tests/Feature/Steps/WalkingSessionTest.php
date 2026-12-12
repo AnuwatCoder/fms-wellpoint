@@ -61,6 +61,7 @@ class WalkingSessionTest extends TestCase
         $this->assertSame('48.00', $walkingSession->estimated_calories);
         $this->assertTrue($walkingSession->is_estimate);
         $this->assertDatabaseHas(AuditLog::class, [
+            'request_id' => $response->headers->get('X-Request-ID'),
             'auditable_type' => $walkingSession->getMorphClass(),
             'auditable_id' => $walkingSession->id,
             'event' => 'walking_session.synced',

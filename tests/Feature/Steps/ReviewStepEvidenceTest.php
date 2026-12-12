@@ -63,6 +63,7 @@ class ReviewStepEvidenceTest extends TestCase
     public function test_rejection_does_not_create_steps_or_points(): void
     {
         $reviewer = User::factory()->create();
+        $reviewer->assignRole(UserRole::Admin->value);
         $evidence = StepEvidence::factory()->create();
 
         app(ReviewStepEvidence::class)->reject($reviewer, $evidence, 'วันที่ในภาพไม่ตรงกับรายการ');

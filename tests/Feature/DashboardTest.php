@@ -44,6 +44,28 @@ class DashboardTest extends TestCase
             ->assertDontSee("<script>alert('xss')</script>", false);
     }
 
+    public function test_chart_and_activity_rings_distinguish_missing_days_from_verified_zero(): void
+    {
+        $user = User::factory()->create(['daily_step_goal' => 7000]);
+        $today = CarbonImmutable::today(config('wellpoint.display_timezone'));
+        foreach ([0 => 8200, 1 => 0, 6 => 6000, 7 => 7300, 29 => 7500] as $ago => $steps) {
+            StepRecord::factory()->for($user)->create([
+                'activity_date' => $today->subDays($ago)->toDateString(),
+                'verified_steps' => $steps,
+                'total_steps' => $steps,
+            ]);
+        }
+
+        $metrics = app(DashboardMetrics::class)->forUser($user);
+        $this->assertCount(30, $metrics['chart']['labels']);
+        $this->assertSame([6000, null, null, null, null, 0, 8200], array_slice($metrics['chart']['values'], -7));
+        $this->assertSame(1, $metrics['walkingSummary']->goalDays);
+        $this->assertSame(5, $metrics['walkingSummary']->recordedMonth);
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertSee('สรุปสุขภาพ')->assertSee('ช่วงเวลาของกราฟ')
+            ->assertSee('7 วัน')->assertSee('30 วัน')->assertSee('8,200');
+    }
+
     public function test_dashboard_uses_only_verified_step_records_and_real_wallet_totals(): void
     {
         $user = User::factory()->create();

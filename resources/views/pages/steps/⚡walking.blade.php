@@ -57,17 +57,11 @@ new #[Title('นับก้าวสด')] class extends Component {
     ];
 @endphp
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-28 lg:pb-4">
-    <header class="flex flex-col gap-4 px-1 sm:flex-row sm:items-end sm:justify-between sm:px-0">
-        <div>
-            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-brand-700 dark:text-brand-300">
-                <span class="size-2 rounded-full bg-brand-500"></span>
-                LIVE STEP COUNTER
-            </div>
-            <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">เริ่มเดินด้วยมือถือของคุณ</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">เปิดหน้าจอนี้ไว้ขณะเดิน ระบบจะใช้เซนเซอร์การเคลื่อนไหวเพื่อนับก้าวแบบประมาณการ</p>
-        </div>
-        <flux:button :href="route('steps.evidence')" wire:navigate variant="outline" icon="smartphone" class="w-full justify-center sm:w-auto">ส่งหลักฐานจากแอปสุขภาพ</flux:button>
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+    <header class="flex flex-wrap items-center justify-between gap-x-4">
+        <h1 class="health-title">นับก้าวสด</h1>
+        <a href="{{ route('steps.evidence') }}" wire:navigate class="project-link"><flux:icon.arrow-up-tray class="size-5" />ส่งหลักฐาน</a>
+        <p class="mt-1 w-full text-sm leading-6 text-slate-500 dark:text-slate-400">เริ่มเดินด้วยมือถือของคุณ เปิดหน้าจอนี้ไว้เพื่อให้เซนเซอร์นับก้าวระหว่างเดิน</p>
     </header>
 
     <section
@@ -75,48 +69,47 @@ new #[Title('นับก้าวสด')] class extends Component {
         x-data="walkingCounter(@js($walkingOptions), $wire)"
         class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]"
     >
-        <article class="relative isolate overflow-hidden rounded-[2rem] bg-linear-to-br from-brand-700 via-brand-800 to-slate-950 p-4 text-white shadow-[0_28px_70px_-32px_rgba(15,118,110,0.9)] sm:p-7">
-            <div aria-hidden="true" class="absolute -right-24 -top-28 -z-10 size-80 rounded-full bg-brand-300/15 blur-2xl"></div>
-            <div aria-hidden="true" class="absolute -bottom-24 -left-16 -z-10 size-64 rounded-full border-[40px] border-white/5"></div>
-
+        <article class="health-card flex flex-col justify-between">
             <div class="flex items-center justify-between gap-3">
-                <div class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/10">
-                    <span class="size-2 rounded-full" x-bind:class="state === 'running' ? 'animate-pulse bg-emerald-300 motion-reduce:animate-none' : 'bg-white/40'"></span>
+                <div class="health-heading text-brand-700 dark:text-brand-300">
+                    <flux:icon.footprints class="size-5" />
                     <span x-text="stateLabel">พร้อมเริ่ม</span>
                 </div>
-                <div class="inline-flex items-center gap-2 text-xs text-brand-100">
-                    <span class="size-2 rounded-full" x-bind:class="online ? 'bg-emerald-300' : 'bg-amber-300'"></span>
+                <div class="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span class="size-2 rounded-full" x-bind:class="online ? 'bg-brand-500' : 'bg-amber-400'"></span>
                     <span x-text="online ? 'ออนไลน์' : 'ออฟไลน์'">ออนไลน์</span>
                 </div>
             </div>
 
-            <div class="grid place-items-center py-8 sm:py-10">
-                <div class="grid size-56 place-items-center rounded-full bg-white/8 p-3 shadow-inner ring-1 ring-white/10 sm:size-64">
-                    <div class="grid size-full place-items-center rounded-full bg-slate-950/35 text-center ring-1 ring-white/8 backdrop-blur">
-                        <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-brand-200">ก้าวโดยประมาณ</p>
-                            <p class="mt-2 text-6xl font-bold leading-none tabular-nums tracking-tight sm:text-7xl" x-text="steps.toLocaleString('th-TH')">0</p>
-                            <div class="mx-auto mt-5 h-1.5 w-24 overflow-hidden rounded-full bg-white/10">
-                                <div class="h-full rounded-full bg-amber-300 transition-all" x-bind:style="`width: ${signalStrength}%`"></div>
-                            </div>
-                            <p class="mt-2 text-[0.65rem] text-brand-100/70">สัญญาณการเคลื่อนไหว</p>
-                        </div>
+            <div class="relative mx-auto my-5 grid aspect-square w-full max-w-60 place-items-center sm:max-w-72">
+                <svg class="absolute inset-0 size-full -rotate-90" viewBox="0 0 200 200" fill="none" stroke-width="13" aria-hidden="true">
+                    <circle cx="100" cy="100" r="92" class="stroke-brand-100 dark:stroke-brand-900" />
+                    <circle cx="100" cy="100" r="92" class="stroke-brand-500" stroke-linecap="round" pathLength="100"
+                        stroke-dasharray="0 100" x-bind:stroke-dasharray="Math.min(100, steps * 100 / {{ max(1, auth()->user()->daily_step_goal) }}) + ' 100'" />
+                </svg>
+                <div class="text-center">
+                    <p class="text-sm font-semibold text-brand-700 dark:text-brand-300">ก้าวโดยประมาณ</p>
+                    <p class="mt-2 text-5xl leading-none font-bold tracking-tight tabular-nums sm:text-6xl" x-text="steps.toLocaleString('th-TH')">0</p>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">เทียบเป้ารายวัน {{ number_format(auth()->user()->daily_step_goal) }}</p>
+                    <div class="mx-auto mt-4 h-1.5 w-24 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950">
+                        <div class="h-full rounded-full bg-amber-400 transition-all" x-bind:style="`width: ${signalStrength}%`"></div>
                     </div>
+                    <p class="mt-2 text-[.68rem] text-slate-500 dark:text-slate-400">สัญญาณการเคลื่อนไหว</p>
                 </div>
             </div>
 
-            <dl class="grid grid-cols-3 gap-2 rounded-3xl bg-black/15 p-2 ring-1 ring-white/10 backdrop-blur">
-                <div class="rounded-2xl px-2 py-3 text-center">
-                    <dt class="text-[0.65rem] text-brand-100/70 sm:text-xs">เวลาเดิน</dt>
-                    <dd class="mt-1 text-sm font-bold tabular-nums sm:text-base" x-text="formattedDuration">00:00:00</dd>
+            <dl class="grid grid-cols-3 divide-x divide-slate-200 py-2 text-center tabular-nums dark:divide-slate-700">
+                <div>
+                    <dt class="text-xs font-semibold text-brand-700 dark:text-brand-300">เวลาเดิน</dt>
+                    <dd class="mt-1 text-sm font-bold sm:text-lg" x-text="formattedDuration">00:00:00</dd>
                 </div>
-                <div class="rounded-2xl border-x border-white/10 px-2 py-3 text-center">
-                    <dt class="text-[0.65rem] text-brand-100/70 sm:text-xs">ระยะทาง</dt>
-                    <dd class="mt-1 text-sm font-bold tabular-nums sm:text-base"><span x-text="distanceKilometers">0.00</span> กม.</dd>
+                <div>
+                    <dt class="text-xs font-semibold text-sky-700 dark:text-sky-300">ระยะทาง</dt>
+                    <dd class="mt-1 text-sm font-bold sm:text-lg"><span x-text="distanceKilometers">0.00</span> กม.</dd>
                 </div>
-                <div class="rounded-2xl px-2 py-3 text-center">
-                    <dt class="text-[0.65rem] text-brand-100/70 sm:text-xs">พลังงาน</dt>
-                    <dd class="mt-1 text-sm font-bold tabular-nums sm:text-base"><span x-text="estimatedCalories">0.0</span> kcal</dd>
+                <div>
+                    <dt class="text-xs font-semibold text-orange-600 dark:text-orange-300">พลังงาน</dt>
+                    <dd class="mt-1 text-sm font-bold sm:text-lg"><span x-text="estimatedCalories">0.0</span> kcal</dd>
                 </div>
             </dl>
 
@@ -126,32 +119,31 @@ new #[Title('นับก้าวสด')] class extends Component {
                     x-on:click="start"
                     x-bind:disabled="!secureContext || !motionSupported"
                     type="button"
-                    class="col-span-full flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-white px-5 font-bold text-brand-800 shadow-lg transition hover:bg-brand-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    class="project-button col-span-full min-h-13 text-base"
                 >
                     <flux:icon.footprints class="size-5" />
                     เริ่มเดิน
                 </button>
-                <button x-show="state === 'running'" x-on:click="pause(false)" type="button" class="flex min-h-13 items-center justify-center rounded-2xl bg-white/10 px-5 font-semibold ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]">พักชั่วคราว</button>
-                <button x-show="state === 'paused'" x-on:click="resume" type="button" class="flex min-h-13 items-center justify-center rounded-2xl bg-white px-5 font-semibold text-brand-800 transition hover:bg-brand-50 active:scale-[0.98]">เดินต่อ</button>
+                <button x-show="state === 'running'" x-on:click="pause(false)" type="button" class="project-button min-h-13">พักชั่วคราว</button>
+                <button x-show="state === 'paused'" x-on:click="resume" type="button" class="project-button min-h-13">เดินต่อ</button>
                 <button x-show="['running', 'paused'].includes(state)" x-on:click="stop" type="button" class="flex min-h-13 items-center justify-center rounded-2xl bg-red-500/90 px-5 font-semibold text-white ring-1 ring-red-300/30 transition hover:bg-red-500 active:scale-[0.98]">หยุดและบันทึก</button>
-                <button x-show="state === 'requesting' || state === 'saving'" disabled type="button" class="col-span-full flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-white/10 px-5 font-semibold ring-1 ring-white/15">
+                <button x-show="state === 'requesting' || state === 'saving'" disabled type="button" class="project-button col-span-full min-h-13">
                     <span class="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"></span>
                     <span x-text="state === 'requesting' ? 'กำลังขอสิทธิ์เซนเซอร์...' : 'กำลังบันทึกเซสชัน...'">กำลังดำเนินการ...</span>
                 </button>
             </div>
 
-            <div class="mt-4 rounded-2xl bg-white/8 px-4 py-3 text-sm leading-6 text-brand-50/85 ring-1 ring-white/10">
+            <div class="mt-4 text-center text-sm leading-6 text-slate-500 dark:text-slate-400">
                 <p x-text="statusMessage">พร้อมตรวจสอบเซนเซอร์บนอุปกรณ์ของคุณ</p>
-                <p x-show="errorMessage" x-text="errorMessage" role="alert" class="mt-2 font-semibold text-amber-200"></p>
+                <p x-show="errorMessage" x-text="errorMessage" role="alert" class="mt-2 font-semibold text-amber-800 dark:text-amber-200"></p>
             </div>
         </article>
 
         <aside class="flex flex-col gap-4">
-            <article class="rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <article class="health-card">
                 <div class="flex items-center gap-3">
                     <span class="flex size-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300"><flux:icon.smartphone class="size-5" /></span>
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.13em] text-brand-700 dark:text-brand-300">DEVICE CHECK</p>
                         <h2 class="mt-0.5 font-bold">ความพร้อมของอุปกรณ์</h2>
                     </div>
                 </div>
@@ -176,7 +168,7 @@ new #[Title('นับก้าวสด')] class extends Component {
                 </dl>
             </article>
 
-            <article class="rounded-[2rem] bg-amber-50 p-5 ring-1 ring-amber-200 dark:bg-amber-950/35 dark:ring-amber-900">
+            <article class="health-card bg-amber-50 dark:bg-amber-950/35">
                 <div class="flex items-start gap-3">
                     <flux:icon.info class="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300" />
                     <div>
@@ -186,25 +178,24 @@ new #[Title('นับก้าวสด')] class extends Component {
                 </div>
             </article>
 
-            <article class="rounded-[2rem] bg-slate-950 p-5 text-white shadow-sm dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+            <article class="health-card">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs text-slate-400">รอซิงก์จากเครื่องนี้</p>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">รอซิงก์จากเครื่องนี้</p>
                         <p class="mt-1 text-3xl font-bold tabular-nums" x-text="pendingCount">0</p>
                     </div>
-                    <span class="flex size-11 items-center justify-center rounded-2xl bg-white/10"><flux:icon.activity class="size-5 text-brand-300" /></span>
+                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 dark:bg-brand-950"><flux:icon.activity class="size-5 text-brand-700 dark:text-brand-300" /></span>
                 </div>
-                <button x-on:click="flushPendingSessions" x-bind:disabled="syncing || pendingCount === 0" type="button" class="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-white/10 px-4 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50">
+                <button x-on:click="flushPendingSessions" x-bind:disabled="syncing || pendingCount === 0" type="button" class="project-button mt-4 w-full">
                     <span x-text="syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'">ซิงก์ตอนนี้</span>
                 </button>
             </article>
         </aside>
     </section>
 
-    <section class="rounded-[2rem] bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6 dark:bg-slate-900 dark:ring-slate-800">
+    <section class="health-card">
         <div class="flex items-center justify-between gap-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">WALKING HISTORY</p>
                 <h2 class="mt-1 text-xl font-bold">เซสชันล่าสุด</h2>
             </div>
             <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">ค่าประมาณทั้งหมด</span>

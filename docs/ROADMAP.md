@@ -25,7 +25,7 @@ Exit gate: migrations run from zero, seeders are idempotent and create no mock u
 
 Exit gate: duplicate/idempotency tests, file security, access-control tests and PostgreSQL transaction tests pass.
 
-Implementation status: application features, SQLite test coverage, production build and static analysis are complete. The same transaction suite must still be run against an isolated PostgreSQL test database before the PostgreSQL-specific exit gate is signed off.
+Implementation status: application features, SQLite test coverage, production build and static analysis are complete. The full test suite including the transaction tests passed against isolated PostgreSQL 16.3 in [Phase 5](PHASE_5.md).
 
 ## Phase 3 — Live Step Counter
 
@@ -37,7 +37,7 @@ Implementation status: application features, SQLite test coverage, production bu
 
 Exit gate: no simulated production steps, sensor estimates are labelled, hidden/screen-off behavior is safe, sync is idempotent.
 
-## Phase 4 — Activities and gamification
+## Phase 4 — Activities and gamification (implemented)
 
 - Dynamic activity/category management
 - Photo, QR, step, manual and admin-confirmation evidence modes
@@ -45,7 +45,7 @@ Exit gate: no simulated production steps, sensor estimates are labelled, hidden/
 - Row-locked rewards catalogue, redemption ledger and pickup QR
 - Notification preferences and in-app/Web Push delivery
 
-Exit gate: challenge/badge/reward concurrency and authorization suites pass.
+The authorization suite and isolated PostgreSQL concurrency tests for challenges, badges and rewards pass. See [Phase 4](PHASE_4.md) for rules, setup and the outstanding real-device Web Push check.
 
 ## Phase 5 — Production readiness
 
@@ -55,3 +55,14 @@ Exit gate: challenge/badge/reward concurrency and authorization suites pass.
 - Backup/restore drill and deployment hardening
 - Real-device PWA matrix, observability and incident runbook
 - User manual and administrator manual
+
+Local implementation and verification are complete. Release approval remains open for independent security and legal review, retention approval, real-device testing, staging load and recovery checks, and live monitoring. See [Phase 5 results](PHASE_5.md), the [operations runbook](OPERATIONS.md), [member manual](USER_MANUAL.md) and [administrator manual](ADMIN_MANUAL.md).
+
+## Phase 6 — AI assistance
+
+- [6.1 AI Foundation](PHASE_6_1.md) implemented with server-side Chat Completions, connection diagnostics, timeouts, encrypted user-scoped cache, usage logs and daily request and token limits.
+- [6.2 Member assistant](PHASE_6_2.md) implemented with walking trends, opt-in AI coaching, suggested goals and activity and challenge recommendations.
+- [6.3 Administrator assistance](PHASE_6_3.md) implemented with step and activity review checklists, editable notes and activity and challenge drafts.
+- [AI Smart OCR](PHASE_6_1.md#ai-smart-ocr) implemented with optional vision analysis of a cropped screenshot, local OCR comparison and member confirmation.
+- 6.4 Executive reporting (planned)
+- 6.5 Member support chatbot (planned)

@@ -1,5 +1,5 @@
 <x-layouts::app.sidebar :title="$title ?? null">
-    <flux:main class="px-3 pb-28 pt-3 sm:px-6 sm:pt-5 lg:px-8 lg:pb-8 lg:pt-7">
+    <flux:main class="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pt-5 lg:px-9 lg:pb-10 lg:pt-8">
         {{ $slot }}
     </flux:main>
 </x-layouts::app.sidebar>

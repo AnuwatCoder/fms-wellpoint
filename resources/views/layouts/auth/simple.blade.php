@@ -3,7 +3,7 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-slate-50 antialiased dark:bg-linear-to-b dark:from-slate-950 dark:to-brand-950">
+    <body class="health-background min-h-screen">
         <div class="flex min-h-svh flex-col items-center justify-center gap-6 p-5 md:p-10">
             <div class="flex w-full max-w-sm flex-col gap-2">
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-2 font-medium" wire:navigate>
@@ -13,7 +13,7 @@
                     <span class="text-lg font-bold text-slate-900 dark:text-white">{{ config('app.name', 'Laravel') }}</span>
                     <span class="text-sm font-normal text-slate-500 dark:text-slate-400">Smart Health Bank</span>
                 </a>
-                <div class="mt-4 flex flex-col gap-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900">
+                <div class="mt-4 flex flex-col gap-6 health-card p-6">
                     {{ $slot }}
                 </div>
             </div>

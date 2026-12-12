@@ -74,7 +74,7 @@ class StoreWalkingSession
                     ],
                     'ip_address' => request()->ip(),
                     'user_agent' => Str::limit((string) request()->userAgent(), 1000, ''),
-                    'request_id' => Str::uuid(),
+                    'request_id' => request()->attributes->get('wellpoint_request_id') ?? Str::uuid(),
                 ]);
             }
 

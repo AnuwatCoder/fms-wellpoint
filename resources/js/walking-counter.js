@@ -111,6 +111,8 @@ const clearWalkingDatabase = () => {
     }
 };
 
+document.addEventListener('account-deleted', clearWalkingDatabase);
+
 document.addEventListener('submit', (event) => {
     if (event.target instanceof HTMLFormElement && event.target.action.endsWith('/logout')) {
         clearWalkingDatabase();

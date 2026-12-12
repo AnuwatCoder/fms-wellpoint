@@ -4,8 +4,8 @@
 
 - Mobile-first health application: calm, friendly, credible and uncluttered.
 - Rounded 16–24 px cards, restrained soft shadows and clear content hierarchy.
-- Primary `#0D9488`, secondary `#14B8A6`, accent `#F59E0B`, success `#22C55E`, danger `#EF4444`, canvas `#F8FAFC`, text `#0F172A`.
-- Typography: Noto Sans Thai, Inter and system fallbacks; body text at least 16 px for primary content.
+- Primary `#0D9488`, secondary `#14B8A6`, accent `#F59E0B`, success `#22C55E`, danger `#EF4444`, canvas `#F2F3F7`, text `#0F172A`.
+- Use [Anuphan](https://fonts.google.com/specimen/Anuphan) with system fallbacks and at least 16 px for primary body text. The variable WOFF2 files (100–700) and their [license](../public/fonts/anuphan/OFL.txt) are served locally from `public/fonts/anuphan`.
 - Lucide icons are vendored as local Flux components so rendering does not depend on a third-party CDN.
 - Light and dark color tokens maintain semantic contrast.
 
@@ -13,13 +13,13 @@
 
 Desktop uses a sticky sidebar, account menu and grouped navigation. Mobile uses a fixed five-item bottom bar: Home, Walking, Activities, Ranking and Profile. Items whose modules are not built are visually disabled and inaccessible, not routed to fake pages.
 
-## Phase 2 member home specification
+## Member home
 
 1. Greeting and privacy-safe status.
-2. Daily circular step progress with textual value and goal.
+2. The outer teal ring shows verified steps against today's goal. The amber ring counts days meeting that goal in the last seven days. The blue ring counts days with verified data over thirty days. Each value has a text label. The public home page labels its sample data.
 3. Today/available/lifetime WellPoint cards.
 4. Start Walking and Upload Evidence primary actions.
-5. Seven-day chart with accessible table/summary alternative.
+5. The chart switches between seven and thirty days, with a dashed daily target and a screen reader list. Averages exclude missing days and include verified zeros.
 6. Active challenge, earned badges and recent verified activity.
 
 ## Interaction and accessibility

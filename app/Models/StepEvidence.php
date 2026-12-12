@@ -48,6 +48,8 @@ class StepEvidence extends Model
     /** @use HasFactory<StepEvidenceFactory> */
     use HasFactory, SoftDeletes;
 
+    public const OCR_CONFIDENCE_THRESHOLD = 0.65;
+
     /** @var string */
     protected $table = 'step_evidences';
 

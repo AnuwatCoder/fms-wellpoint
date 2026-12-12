@@ -8,6 +8,7 @@ use App\UserRole;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class EvidenceFileAccessTest extends TestCase
@@ -27,8 +28,10 @@ class EvidenceFileAccessTest extends TestCase
         $evidence = StepEvidence::factory()->create(['user_id' => $owner->id]);
         Storage::disk('local')->put($evidence->file_path, 'private-image');
 
-        $response = $this->actingAs($owner)->get(route('steps.evidence.file', $evidence));
+        $response = $this->actingAs($owner)->get(URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]));
 
+        $this->get(route('steps.evidence.file', $evidence))->assertForbidden();
+        $this->get(URL::temporarySignedRoute('steps.evidence.file', now()->subMinute(), ['evidence' => $evidence->id]))->assertForbidden();
         $response->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
@@ -43,7 +46,7 @@ class EvidenceFileAccessTest extends TestCase
         $evidence = StepEvidence::factory()->create(['user_id' => $owner->id]);
         Storage::disk('local')->put($evidence->file_path, 'private-image');
 
-        $this->actingAs($other)->get(route('steps.evidence.file', $evidence))->assertNotFound();
-        $this->actingAs($reviewer)->get(route('steps.evidence.file', $evidence))->assertOk();
+        $this->actingAs($other)->get(URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]))->assertNotFound();
+        $this->actingAs($reviewer)->get(URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]))->assertOk();
     }
 }

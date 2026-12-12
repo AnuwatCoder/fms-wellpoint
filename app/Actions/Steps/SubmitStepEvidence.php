@@ -30,7 +30,6 @@ class SubmitStepEvidence
      *     ocr_steps: int|null,
      *     ocr_date: string|null,
      *     ocr_confidence: float|null,
-     *     ocr_text: string|null
      * }  $data
      */
     public function handle(User $user, UploadedFile $photo, array $data): StepEvidence
@@ -77,12 +76,12 @@ class SubmitStepEvidence
 
         try {
             return DB::transaction(function () use ($user, $photo, $data, $sha256, $perceptualHash, $riskScore, $riskLevel, $storedPath, $imageSize): StepEvidence {
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
                 $evidence = StepEvidence::query()->create([
                     'user_id' => $user->id,
                     'provider' => $data['provider'],
                     'evidence_date' => $data['evidence_date'],
                     'file_path' => $storedPath,
-                    'original_name' => Str::limit(basename($photo->getClientOriginalName()), 255, ''),
                     'mime_type' => $photo->getMimeType(),
                     'file_size' => $photo->getSize(),
                     'image_width' => $imageSize[0],
@@ -92,10 +91,7 @@ class SubmitStepEvidence
                     'ocr_steps' => $data['ocr_steps'],
                     'ocr_date' => $data['ocr_date'],
                     'ocr_confidence' => $data['ocr_confidence'],
-                    'ocr_payload' => [
-                        'text' => Str::limit(strip_tags((string) $data['ocr_text']), 10000, ''),
-                        'processed_in_browser' => true,
-                    ],
+                    'ocr_payload' => null,
                     'confirmed_steps' => $data['confirmed_steps'],
                     'status' => StepEvidenceStatus::Pending,
                     'risk_level' => $riskLevel,
@@ -113,7 +109,7 @@ class SubmitStepEvidence
                     ],
                     'ip_address' => request()->ip(),
                     'user_agent' => Str::limit((string) request()->userAgent(), 1000, ''),
-                    'request_id' => Str::uuid(),
+                    'request_id' => request()->attributes->get('wellpoint_request_id') ?? Str::uuid(),
                 ]);
 
                 return $evidence;
@@ -159,7 +155,7 @@ class SubmitStepEvidence
             }
         }
 
-        if ($data['ocr_confidence'] !== null && $data['ocr_confidence'] < 0.65) {
+        if ($data['ocr_confidence'] !== null && $data['ocr_confidence'] < StepEvidence::OCR_CONFIDENCE_THRESHOLD) {
             $score += 20;
         }
 

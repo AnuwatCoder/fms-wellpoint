@@ -14,7 +14,8 @@ class AdminMetrics
     /** @return array<string, int> */
     public function summary(): array
     {
-        $today = CarbonImmutable::now((string) config('wellpoint.display_timezone'))->toDateString();
+        $start = CarbonImmutable::now((string) config('wellpoint.display_timezone'))->startOfDay();
+        $today = $start->toDateString();
 
         return [
             'pending' => StepEvidence::query()->where('status', StepEvidenceStatus::Pending->value)->count(),
@@ -24,10 +25,11 @@ class AdminMetrics
                 ->count(),
             'approvedToday' => StepEvidence::query()
                 ->where('status', StepEvidenceStatus::Approved->value)
-                ->whereDate('reviewed_at', $today)
+                ->where('reviewed_at', '>=', $start->utc())
+                ->where('reviewed_at', '<', $start->addDay()->utc())
                 ->count(),
             'activeMembers' => StepRecord::query()->whereDate('activity_date', $today)->distinct()->count('user_id'),
-            'pointsToday' => (int) PointTransaction::query()->whereDate('activity_date', $today)->sum('amount'),
+            'pointsToday' => (int) PointTransaction::query()->whereDate('activity_date', $today)->whereIn('type', ['earn', 'adjustment', 'bonus'])->sum('amount'),
         ];
     }
 }

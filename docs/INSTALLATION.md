@@ -16,7 +16,7 @@ Set-Location fms-wellpoint
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
-npm install
+npm ci
 npm run build
 ```
 
@@ -59,12 +59,16 @@ composer run dev
 
 The default URL is `http://localhost:8000`. PostgreSQL remains the configured application database; tests override it with isolated SQLite memory storage.
 
+See [Phase 4](PHASE_4.md) to configure Web Push and periodic progress updates.
+
 ## Production baseline
 
 ```powershell
 php artisan migrate --force
 php artisan optimize
-php artisan queue:work --tries=3 --timeout=120
+php artisan queue:work --tries=3 --timeout=60
 ```
 
-Use a process manager for queue workers, run `php artisan schedule:run` every minute when scheduled features arrive, set `APP_ENV=production`, `APP_DEBUG=false`, a real HTTPS `APP_URL`, encrypted sessions/cookies, private file storage and external backups. Validate PostgreSQL migrations and restore procedures before launch.
+Use a process manager for queue workers, run `php artisan schedule:run` every minute for challenge and badge updates, set `APP_ENV=production`, `APP_DEBUG=false`, a real HTTPS `APP_URL`, encrypted sessions/cookies, private file storage and external backups. Validate PostgreSQL migrations and restore procedures before launch.
+
+Use the [Phase 5 operations checklist](OPERATIONS.md) for release settings, retention, monitoring and rollback. Verify background work after a full five-minute cycle with `php artisan wellpoint:health --production`. Review the [release gates](PHASE_5.md) before accepting traffic.

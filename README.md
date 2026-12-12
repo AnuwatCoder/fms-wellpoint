@@ -2,7 +2,13 @@
 
 Smart Health Bank สำหรับโครงการส่งเสริมสุขภาวะของบุคลากรคณะวิทยาการจัดการ มหาวิทยาลัยสงขลานครินทร์ ประจำปี พ.ศ. 2570
 
-ขณะนี้โครงการเสร็จสิ้น **Phase 1: Foundation** แล้ว: Laravel/Livewire foundation, authentication, PostgreSQL schema, role-based access control, seed configuration และ responsive Thai UI. ฟีเจอร์สุขภาพและ PWA อยู่ใน Phase ถัดไปและยังไม่เปิดใช้งาน
+พัฒนาถึง **Phase 6.3** เพิ่ม [ผู้ช่วยผู้ดูแลระบบ](docs/PHASE_6_3.md) สำหรับตรวจหลักฐาน ร่างหมายเหตุ และเขียนคำเชิญร่วมกิจกรรมหรือภารกิจ ผู้ดูแลตรวจและบันทึกเองทุกครั้ง
+
+**AI Smart OCR** ที่ [หน้าส่งหลักฐานก้าว](docs/USER_MANUAL.md#บันทึกก้าว) ให้สมาชิกเลือกส่งเฉพาะภาพครอปไปอ่านวันที่และยอดก้าว แล้วเทียบกับ OCR บนอุปกรณ์ก่อนกรอกข้อมูล ดู [วิธีตั้งค่าและทดสอบ](docs/PHASE_6_1.md#ai-smart-ocr)
+
+สมาชิกใช้ [ผู้ช่วยการเดิน](docs/PHASE_6_2.md) เพื่อดูแนวโน้มก้าว ตั้งเป้าหมาย เลือกกิจกรรม และขอคำแนะนำจาก AI เมื่อยินยอม ดู [การตั้งค่า AI สำหรับ Super Admin](docs/PHASE_6_1.md)
+
+สมาชิกบันทึกก้าว ส่งหลักฐาน เข้าร่วมกิจกรรมและภารกิจ สะสม WellPoint รับเหรียญ และแลกรางวัลได้ ดู [การตั้งค่า Phase 4](docs/PHASE_4.md) สำหรับเมนูผู้ดูแล การตั้งค่า Web Push และการตรวจสอบธุรกรรม
 
 ## Technology
 
@@ -29,14 +35,21 @@ composer run dev
 
 เปิดแอปที่ `http://localhost:8000` เมื่อใช้ `composer run dev`
 
+## ข้อมูลทดสอบ
+
+เปิดเดโมแบบแยกฐาน SQLite ด้วย `sh scripts/demo.sh` แล้วเข้า [หน้าล็อกอิน](http://127.0.0.1:8294/login) ใช้ `staff@demo.test`, `admin@demo.test` หรือ `super@demo.test` กับรหัสผ่านที่สุ่มให้ครั้งแรก
+
+สำหรับฐานทดสอบที่ migrate แล้ว ใช้ `php artisan db:seed --class=DemoSeeder` โดยตรง ดู [บัญชีและวิธีทดสอบแต่ละฟังก์ชัน](docs/DEMO.md)
+
 ## Verification
 
 ```powershell
 php artisan test --compact
-vendor/bin/pint --format agent
+vendor/bin/pint --test --format agent
 php vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 npm run build
 composer audit
+npm run test:js
 npm audit --audit-level=high
 ```
 
@@ -51,6 +64,10 @@ npm audit --audit-level=high
 - [Installation guide](docs/INSTALLATION.md)
 - [Phase 1 delivery report](docs/PHASE_1.md)
 
-## Current boundary
+## ก่อนเปิดใช้งานจริง
 
-Phase 1 does **not** include PWA installation, personal health dashboard data, step evidence upload/OCR, WellPoint calculation, leaderboard, live sensor counting, IndexedDB sync, challenges, badges, rewards, notifications, or admin reporting. The schema anticipates those modules, but their business services and user interfaces will be implemented and tested phase by phase.
+ดู [ผลทดสอบและรายการรอยืนยัน Phase 5](docs/PHASE_5.md) ก่อนเปิดบริการ ยังต้องทดสอบอุปกรณ์จริง ประเมินความปลอดภัย ทบทวนนโยบายข้อมูลและซ้อมบน staging
+
+- [คู่มือสมาชิก](docs/USER_MANUAL.md)
+- [คู่มือผู้ดูแล](docs/ADMIN_MANUAL.md)
+- [การเปิดบริการ เฝ้าระวัง กู้คืน และรับเหตุ](docs/OPERATIONS.md)

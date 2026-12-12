@@ -41,7 +41,6 @@ class StepEvidenceSubmissionTest extends TestCase
             ->set('ocrSteps', 7345)
             ->set('ocrDate', today()->toDateString())
             ->set('ocrConfidence', 0.96)
-            ->set('ocrText', '7,345 steps')
             ->call('submit')
             ->assertHasNoErrors()
             ->assertDispatched('evidence-saved');
@@ -52,6 +51,8 @@ class StepEvidenceSubmissionTest extends TestCase
         $this->assertSame('pending', $evidence->status->value);
         $this->assertSame(64, strlen($evidence->file_sha256));
         $this->assertNotNull($evidence->perceptual_hash);
+        $this->assertNull($evidence->original_name);
+        $this->assertNull($evidence->ocr_payload);
         Storage::disk('local')->assertExists($evidence->file_path);
         $this->assertDatabaseHas(AuditLog::class, [
             'event' => 'step_evidence.submitted',
@@ -72,7 +73,6 @@ class StepEvidenceSubmissionTest extends TestCase
             'ocr_steps' => null,
             'ocr_date' => null,
             'ocr_confidence' => null,
-            'ocr_text' => null,
         ];
 
         app(SubmitStepEvidence::class)->handle($user, $first, $data);

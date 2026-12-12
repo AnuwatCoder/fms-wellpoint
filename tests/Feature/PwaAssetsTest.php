@@ -6,6 +6,25 @@ use Tests\TestCase;
 
 class PwaAssetsTest extends TestCase
 {
+    public function test_anuphan_is_served_locally_and_available_offline(): void
+    {
+        $stylesheet = '/fonts/anuphan/anuphan.css';
+        $this->get('/')->assertOk()->assertSee($stylesheet);
+        $this->assertStringContainsString($stylesheet, file_get_contents(public_path('offline.html')));
+        $css = file_get_contents(public_path($stylesheet));
+        $this->assertStringNotContainsString('https://', $css);
+        $worker = file_get_contents(public_path('sw.js'));
+        $this->assertStringContainsString($stylesheet, $worker);
+        foreach (['thai', 'latin', 'latin-ext', 'vietnamese'] as $subset) {
+            $file = "/fonts/anuphan/{$subset}.woff2";
+            $this->assertStringContainsString("./{$subset}.woff2", $css);
+            $this->assertSame('wOF2', file_get_contents(public_path($file), false, null, 0, 4));
+            if (in_array($subset, ['thai', 'latin'], true)) {
+                $this->assertStringContainsString($file, $worker);
+            }
+        }
+    }
+
     public function test_manifest_and_required_install_icons_are_present(): void
     {
         $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);

@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -12,12 +11,6 @@ export default defineConfig({
                 'resources/js/passkeys.js',
             ],
             refresh: true,
-            fonts: [
-                bunny('Noto Sans Thai', {
-                    weights: [400, 500, 600, 700],
-                    optimizedFallbacks: false,
-                }),
-            ],
         }),
         tailwindcss(),
     ]),

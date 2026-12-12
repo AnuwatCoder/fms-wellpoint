@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\AdminAssistantController;
+use App\Http\Controllers\AiAdminController;
 use App\Http\Controllers\EvidenceExportController;
+use App\Http\Controllers\MemberCoachController;
+use App\Http\Controllers\SmartOcrController;
 use App\Http\Controllers\StepEvidenceFileController;
 use App\Http\Controllers\WalkingSessionController;
 use Illuminate\Support\Facades\Route;
@@ -10,9 +14,19 @@ Route::view('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
+    Route::prefix('coach')->name('coach.')->middleware('permission:dashboard.view')->group(function () {
+        Route::get('/', [MemberCoachController::class, 'index'])->name('index');
+        Route::post('advice', [MemberCoachController::class, 'advice'])->middleware('throttle:3,1,member-coach')->name('advice');
+        Route::post('goal', [MemberCoachController::class, 'goal'])->middleware(['permission:profile.manage', 'throttle:10,1,member-goal'])->name('goal');
+    });
+
     Route::livewire('steps/evidence', 'pages::steps.evidence')
         ->middleware('permission:steps.submit')
         ->name('steps.evidence');
+
+    Route::post('steps/smart-ocr', SmartOcrController::class)
+        ->middleware(['permission:steps.submit', 'throttle:3,1,smart-ocr'])
+        ->name('steps.smart-ocr');
 
     Route::livewire('steps/walking', 'pages::steps.walking')
         ->middleware('permission:steps.submit')
@@ -24,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('steps/evidence/{evidence}/file', StepEvidenceFileController::class)
         ->whereNumber('evidence')
+        ->middleware('signed')
         ->name('steps.evidence.file');
 
     Route::livewire('leaderboard', 'pages::leaderboard')
@@ -31,6 +46,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('leaderboard');
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        Route::prefix('assistant')->name('assistant.')->controller(AdminAssistantController::class)
+            ->middleware('throttle:10,1,admin-assistant')->group(function () {
+                Route::post('steps/{evidence}', 'steps')->whereNumber('evidence')->middleware('permission:evidences.review')->name('steps');
+                Route::post('submissions/{submission}', 'submission')->whereNumber('submission')->middleware('permission:activities.manage')->name('submission');
+                Route::post('activities', 'activity')->middleware('permission:activities.manage')->name('activities');
+                Route::post('challenges', 'challenge')->middleware('permission:challenges.manage')->name('challenges');
+            });
+
+        Route::middleware('role:super-admin')->group(function () {
+            Route::get('ai', [AiAdminController::class, 'index'])->name('ai.index');
+            Route::post('ai/test', [AiAdminController::class, 'test'])->middleware('throttle:3,1,ai-test')->name('ai.test');
+        });
+
         Route::livewire('evidences', 'pages::admin.evidences')
             ->middleware('permission:evidences.review')
             ->name('evidences');
@@ -42,3 +70,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+
+require __DIR__.'/project.php';

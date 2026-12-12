@@ -49,6 +49,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
+    protected $attributes = ['status' => 'active'];
+
     /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {

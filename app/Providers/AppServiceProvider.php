@@ -5,12 +5,15 @@ namespace App\Providers;
 use App\Models\User;
 use App\UserRole;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Client;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Minishlink\WebPush\WebPush;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,7 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(WebPush::class, fn () => new WebPush(
+            ['VAPID' => config('wellpoint.vapid')],
+            ['TTL' => 3600],
+            new Client(['timeout' => 10, 'allow_redirects' => false]),
+        ));
     }
 
     /**
@@ -28,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        if ($this->app->environment('local')) {
+            DevCommands::artisan('schedule:work', 'scheduler');
+        }
     }
 
     /**

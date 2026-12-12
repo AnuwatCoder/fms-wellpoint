@@ -25,7 +25,6 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
     public $ocrSteps = null;
     public ?string $ocrDate = null;
     public $ocrConfidence = null;
-    public ?string $ocrText = null;
 
     public function mount(): void
     {
@@ -53,7 +52,6 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
             'ocrSteps' => ['nullable', 'integer', 'min:0', 'max:'.config('wellpoint.evidence.max_steps')],
             'ocrDate' => ['nullable', 'date_format:Y-m-d'],
             'ocrConfidence' => ['nullable', 'numeric', 'between:0,1'],
-            'ocrText' => ['nullable', 'string', 'max:10000'],
         ];
     }
 
@@ -82,10 +80,9 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
             'ocr_steps' => isset($validated['ocrSteps']) ? (int) $validated['ocrSteps'] : null,
             'ocr_date' => $validated['ocrDate'] ?? null,
             'ocr_confidence' => isset($validated['ocrConfidence']) ? (float) $validated['ocrConfidence'] : null,
-            'ocr_text' => $validated['ocrText'] ?? null,
         ]);
 
-        $this->reset(['photo', 'confirmedSteps', 'ocrSteps', 'ocrDate', 'ocrConfidence', 'ocrText']);
+        $this->reset(['photo', 'confirmedSteps', 'ocrSteps', 'ocrDate', 'ocrConfidence']);
         $this->evidenceDate = CarbonImmutable::now((string) config('wellpoint.display_timezone'))->toDateString();
         $this->resetPage();
         $this->dispatch('evidence-saved');
@@ -106,37 +103,20 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-6xl pb-28 lg:pb-4">
-        <header class="mb-5 px-1 sm:mb-7 sm:px-0">
-            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-brand-700 dark:text-brand-300">
-                <span class="size-2 rounded-full bg-brand-500"></span>
-                STEP EVIDENCE
-            </div>
-            <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">ส่งหลักฐานจำนวนก้าว</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">ครอปภาพและอ่านข้อความบนอุปกรณ์ของคุณ จากนั้นตรวจสอบตัวเลขก่อนส่ง ไฟล์ต้นฉบับจะเก็บในพื้นที่ส่วนตัว</p>
-
-            <ol class="mt-5 grid grid-cols-3 gap-2" aria-label="ขั้นตอนการส่งหลักฐาน">
-                <li class="rounded-2xl bg-brand-600 px-3 py-2.5 text-white shadow-sm shadow-brand-600/20">
-                    <span class="block text-[0.65rem] font-bold text-brand-100">01</span>
-                    <span class="mt-0.5 block truncate text-xs font-semibold sm:text-sm">เลือกรูป</span>
-                </li>
-                <li class="rounded-2xl bg-white px-3 py-2.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-800">
-                    <span class="block text-[0.65rem] font-bold text-amber-600 dark:text-amber-400">02</span>
-                    <span class="mt-0.5 block truncate text-xs font-semibold sm:text-sm">ตรวจข้อมูล</span>
-                </li>
-                <li class="rounded-2xl bg-white px-3 py-2.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-800">
-                    <span class="block text-[0.65rem] font-bold text-slate-400">03</span>
-                    <span class="mt-0.5 block truncate text-xs font-semibold sm:text-sm">รออนุมัติ</span>
-                </li>
-            </ol>
+<div class="mx-auto w-full max-w-6xl" x-data="{ processing: false }" x-on:capture-busy="processing = $event.detail">
+        <header class="mb-5">
+            <h1 class="health-title">ส่งหลักฐานจำนวนก้าว</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">ครอปให้เหลือวันที่และจำนวนก้าว ตัดชื่อและข้อมูลส่วนตัวออกก่อนอัปโหลด ระบบอ่านภาพบนอุปกรณ์ก่อน และเก็บภาพที่ส่งไว้ให้ผู้ดูแลตรวจสอบ</p>
         </header>
 
-        <div class="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_0.85fr]">
             <section
                 wire:ignore
                 x-data="evidenceCapture($wire)"
+                data-today="{{ now(config('wellpoint.display_timezone'))->toDateString() }}"
+                data-ocr-url="{{ route('steps.smart-ocr') }}"
                 x-on:evidence-saved.window="resetCapture(); $refs.file.value = ''"
-                class="rounded-[2rem] bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6 dark:bg-slate-900 dark:ring-slate-800"
+                class="health-card"
             >
                 <div class="flex items-start gap-3">
                     <div class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300"><flux:icon.smartphone class="size-6" /></div>
@@ -146,20 +126,20 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                     </div>
                 </div>
 
-                <label class="group mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-[1.65rem] border-2 border-dashed border-brand-200 bg-linear-to-br from-brand-50 to-emerald-50/30 px-5 py-7 text-center transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-lg hover:shadow-brand-900/5 dark:border-brand-800 dark:from-brand-950/50 dark:to-slate-900">
+                <label class="group mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50 px-5 py-7 text-center transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-lg hover:shadow-brand-900/5 dark:border-brand-800 dark:from-brand-950/50 dark:to-slate-900">
                     <span class="flex size-14 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-sm ring-1 ring-brand-100 transition group-hover:scale-105 dark:bg-slate-900 dark:text-brand-300 dark:ring-brand-900"><flux:icon.footprints class="size-7" /></span>
                     <span class="mt-2 font-semibold">แตะเพื่อเลือกรูปหรือถ่ายภาพ</span>
                     <span class="mt-1 text-xs text-slate-500 dark:text-slate-400">ควรเห็นวันที่และจำนวนก้าวชัดเจน</span>
-                    <input x-ref="file" x-on:change="select" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only">
+                    <input x-ref="file" x-on:change="select" x-bind:disabled="busy || aiBusy" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
                 </label>
 
                 <div x-show="previewUrl" x-cloak class="mt-5">
-                    <div x-ref="cropArea" class="overflow-hidden rounded-[1.65rem] bg-slate-950 shadow-inner">
+                    <div x-ref="cropArea" class="overflow-hidden rounded-2xl bg-slate-950 shadow-inner">
                         <img x-ref="sourceImage" x-bind:src="previewUrl" alt="ภาพหลักฐานที่เลือก" class="max-h-[28rem] w-full object-contain">
                     </div>
                     <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-                        <flux:button x-on:click="useCrop" x-bind:disabled="busy" variant="primary" class="justify-center">ใช้ภาพที่ครอปและอ่าน OCR</flux:button>
-                        <flux:button x-on:click="useOriginal" x-bind:disabled="busy" variant="outline" class="justify-center">ใช้ภาพเต็ม</flux:button>
+                        <flux:button x-on:click="useCrop" x-bind:disabled="busy || aiBusy" variant="primary" class="justify-center">ใช้ภาพที่ครอปและอ่าน OCR</flux:button>
+                        <flux:button x-on:click="useOriginal" x-bind:disabled="busy || aiBusy" variant="outline" class="justify-center">ใช้ภาพเต็ม</flux:button>
                     </div>
                 </div>
 
@@ -171,13 +151,16 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                     <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div class="h-full rounded-full bg-brand-500 transition-all" x-bind:style="`width: ${ready ? 100 : Math.max(uploadProgress, ocrProgress)}%`"></div>
                     </div>
-                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">OCR ทำงานภายในเบราว์เซอร์ ข้อความจะถูกส่งพร้อมแบบฟอร์มเมื่อคุณกดยืนยันเท่านั้น</p>
+                    <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">เมื่อเลือกใช้ภาพ ระบบจะอัปโหลดไปยังโครงการและอ่าน OCR บนอุปกรณ์ การส่งให้ AI ต้องได้รับความยินยอมแยกต่างหาก</p>
                 </div>
 
                 <p x-show="error" x-text="error" x-cloak role="alert" class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"></p>
+                @if (app(\App\Services\Ai\SmartOcr::class)->enabled())
+                    @include('steps.smart-ocr')
+                @endif
             </section>
 
-            <form wire:submit="submit" class="h-fit rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6 xl:sticky xl:top-24 dark:bg-slate-900 dark:ring-slate-800">
+            <form wire:submit="submit" id="evidence-confirmation" x-bind:inert="processing" class="health-card h-fit inert:opacity-60 lg:sticky lg:top-24">
                 <div class="flex items-start gap-3">
                     <div class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"><flux:icon.shield-check class="size-6" /></div>
                     <div>
@@ -199,7 +182,7 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                     @if ($ocrConfidence !== null)
                         <div class="rounded-2xl bg-slate-50 p-4 text-sm dark:bg-slate-800/60">
                             <div class="flex items-center justify-between gap-3">
-                                <span class="font-medium">ความมั่นใจของ OCR</span>
+                                <span class="font-medium">ความมั่นใจของ OCR ในเครื่อง</span>
                                 <span class="font-bold tabular-nums">{{ number_format((float) $ocrConfidence * 100, 0) }}%</span>
                             </div>
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">ข้อมูลนี้ช่วยจัดลำดับการตรวจสอบ ไม่ได้ใช้อนุมัติอัตโนมัติ</p>
@@ -207,21 +190,20 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                     @endif
 
                     @error('photo') <p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-                    @error('ocrText') <p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
 
-                    <flux:button type="submit" variant="primary" class="min-h-12 w-full justify-center rounded-xl shadow-lg shadow-brand-600/15" wire:loading.attr="disabled">
+                    <flux:button type="submit" variant="primary" class="min-h-12 w-full justify-center rounded-full!" wire:loading.attr="disabled">
                         <span wire:loading.remove wire:target="submit">ยืนยันและส่งตรวจสอบ</span>
                         <span wire:loading wire:target="submit">กำลังบันทึก...</span>
                     </flux:button>
+                    <p class="text-center text-xs leading-5 text-slate-500 dark:text-slate-400">ตรวจผลได้ในประวัติด้านล่าง ระบบจะคำนวณคะแนนหลังอนุมัติ</p>
                 </div>
             </form>
         </div>
 
-        <section class="mt-6 rounded-[2rem] bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6 dark:bg-slate-900 dark:ring-slate-800">
+        <section class="mt-6 health-card">
             <div class="flex items-center justify-between gap-3">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">MY ACTIVITY</p>
-                    <h2 class="mt-1 text-xl font-bold">ประวัติหลักฐานของฉัน</h2>
+                    <h2 class="text-xl font-bold">ประวัติหลักฐานของฉัน</h2>
                 </div>
                 <span class="flex size-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300"><flux:icon.activity class="size-5" /></span>
             </div>
@@ -231,7 +213,12 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                 <div class="mt-5 grid gap-3 md:grid-cols-2">
                     @foreach ($this->evidences as $evidence)
                         <article class="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200 transition hover:bg-white hover:shadow-sm dark:bg-slate-950/50 dark:ring-slate-800 dark:hover:bg-slate-950" wire:key="evidence-{{ $evidence->id }}">
-                            <a href="{{ route('steps.evidence.file', $evidence) }}" target="_blank" class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:text-slate-300"><flux:icon.footprints class="size-5" /></a>
+                            @if ($evidence->file_path)
+                                @php($imageUrl = URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]))
+                                <a href="{{ $imageUrl }}" target="_blank" class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:text-slate-300"><flux:icon.footprints class="size-5" /></a>
+                            @else
+                                <span class="p-2 text-xs text-slate-500">ลบภาพแล้ว</span>
+                            @endif
                             <div class="min-w-0 flex-1">
                                 <p class="font-semibold">{{ number_format($evidence->confirmed_steps) }} ก้าว</p>
                                 <p class="text-sm text-slate-500 dark:text-slate-400">{{ $evidence->evidence_date->translatedFormat('j M Y') }}</p>

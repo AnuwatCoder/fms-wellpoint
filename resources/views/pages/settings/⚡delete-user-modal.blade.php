@@ -2,6 +2,8 @@
 
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
+use App\Models\User;
+use App\Services\EvidenceLifecycle;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -13,13 +15,24 @@ new class extends Component {
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, EvidenceLifecycle $lifecycle): void
     {
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $this->reset('password');
+        $requestId = $lifecycle->deleteOrRequestReview($user);
+        if ($requestId !== null) {
+            $this->addError('password', "บันทึกคำขอลบบัญชีเลขที่ {$requestId} แล้ว มีประวัติคะแนนหรือการแลกรางวัลที่ต้องตรวจสอบก่อน บัญชียังใช้งานได้");
+            return;
+        }
+
+        $user->setRememberToken(null);
+        $logout();
+        $this->dispatch('account-deleted');
 
         $this->redirect('/', navigate: true);
     }
@@ -31,7 +44,7 @@ new class extends Component {
             <flux:heading size="lg">{{ __('Are you sure you want to delete your account?') }}</flux:heading>
 
             <flux:subheading>
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                ยืนยันรหัสผ่านเพื่อลบบัญชีและส่งภาพหลักฐานเข้าคิวลบ หากมีประวัติคะแนนหรือแลกรางวัล ระบบจะส่งคำขอให้ผู้ดูแลตรวจสอบก่อนและแจ้งเลขคำขอ
             </flux:subheading>
         </div>
 
