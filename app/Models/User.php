@@ -21,9 +21,11 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property string|null $authentik_id
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $approved_at
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -34,10 +36,13 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable([
     'department_id',
+    'authentik_id',
     'employee_no',
     'name',
     'email',
+    'email_verified_at',
     'password',
+    'approved_at',
     'status',
     'daily_step_goal',
     'joined_project_at',
@@ -108,6 +113,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
             'password' => 'hashed',
             'daily_step_goal' => 'integer',
             'joined_project_at' => 'datetime',

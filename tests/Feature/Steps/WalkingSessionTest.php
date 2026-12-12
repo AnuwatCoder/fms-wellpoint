@@ -3,8 +3,10 @@
 namespace Tests\Feature\Steps;
 
 use App\Models\AuditLog;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WalkingSession;
+use App\Services\WalkingFeature;
 use App\UserRole;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -34,6 +36,44 @@ class WalkingSessionTest extends TestCase
             ->assertSee('เริ่มเดินด้วยมือถือของคุณ')
             ->assertSee('ข้อมูลเป็นค่าประมาณ')
             ->assertSee('ยังไม่ใช้รับ WellPoint อัตโนมัติ');
+    }
+
+    public function test_disabled_live_step_counter_redirects_staff_to_the_dashboard(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Staff->value);
+        SystemSetting::factory()->create([
+            'group' => 'steps',
+            'key' => WalkingFeature::SETTING_KEY,
+            'value' => false,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('steps.walking'));
+
+        $response
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('walking_unavailable', 'ผู้ดูแลระบบปิดการเริ่มเดินชั่วคราว กรุณาลองใหม่ภายหลัง');
+    }
+
+    public function test_disabled_live_step_counter_returns_403_when_syncing_a_session(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Staff->value);
+        SystemSetting::factory()->create([
+            'group' => 'steps',
+            'key' => WalkingFeature::SETTING_KEY,
+            'value' => false,
+        ]);
+
+        $response = $this->actingAs($user)->postJson(
+            route('steps.walking-sessions.store'),
+            $this->validPayload(),
+        );
+
+        $response
+            ->assertForbidden()
+            ->assertJsonPath('message', 'ผู้ดูแลระบบปิดการเริ่มเดินชั่วคราว กรุณาลองใหม่ภายหลัง');
+        $this->assertDatabaseCount(WalkingSession::class, 0);
     }
 
     public function test_syncing_a_valid_session_stores_an_estimate_without_awarding_points(): void

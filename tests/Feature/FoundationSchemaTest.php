@@ -62,7 +62,7 @@ class FoundationSchemaTest extends TestCase
         $this->assertDatabaseCount('users', 0);
         $this->assertDatabaseCount('roles', 3);
         $this->assertDatabaseCount('point_rules', 5);
-        $this->assertDatabaseCount('system_settings', 6);
+        $this->assertDatabaseCount('system_settings', 7);
     }
 
     public function test_default_step_point_tiers_match_the_approved_business_rules(): void

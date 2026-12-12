@@ -5,6 +5,10 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
+        <div class="rounded-2xl bg-brand-50 p-4 text-sm leading-6 text-brand-900 ring-1 ring-inset ring-brand-100 dark:bg-teal-950/50 dark:text-brand-100 dark:ring-brand-900">
+            หลังจากสมัครสมาชิก ผู้ดูแลระบบต้องอนุมัติบัญชีก่อนจึงจะเข้าสู่ระบบได้
+        </div>
+
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf
             <!-- Name -->

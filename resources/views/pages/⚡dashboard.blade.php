@@ -2,12 +2,20 @@
 
 use App\Models\User;
 use App\Services\DashboardMetrics;
+use App\Services\WalkingFeature;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('หน้าหลัก')] class extends Component {
+    public bool $walkingEnabled = true;
+
+    public function mount(WalkingFeature $walkingFeature): void
+    {
+        $this->walkingEnabled = $walkingFeature->isEnabled();
+    }
+
     /** @return array<string, mixed> */
     #[Computed]
     public function metrics(): array
@@ -26,6 +34,12 @@ new #[Title('หน้าหลัก')] class extends Component {
 @endphp
 
 <div class="mx-auto grid w-full max-w-6xl min-w-0 grid-cols-1 gap-4 sm:gap-5">
+    @if (session('walking_unavailable'))
+        <p role="alert" class="rounded-2xl bg-amber-100 p-4 text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+            {{ session('walking_unavailable') }}
+        </p>
+    @endif
+
     <header class="mb-0.5 flex items-center justify-between gap-3">
         <div class="min-w-0">
             <p class="truncate text-sm font-medium text-slate-500 dark:text-slate-400">{{ $todayLabel }} · สวัสดี {{ auth()->user()->name }}</p>
@@ -48,7 +62,13 @@ new #[Title('หน้าหลัก')] class extends Component {
             <x-activity-rings :steps="$metrics['todaySteps']" :goal="$metrics['dailyGoal']" :goal-days="$summary->goalDays" :recorded-days="$summary->recordedMonth" />
             @can('steps.submit')
                 <div class="grid grid-cols-2 gap-2.5">
-                    <a href="{{ route('steps.walking') }}" wire:navigate class="project-button px-2"><flux:icon.footprints class="size-5" />เริ่มเดิน</a>
+                    @if ($walkingEnabled)
+                        <a href="{{ route('steps.walking') }}" wire:navigate class="project-button px-2"><flux:icon.footprints class="size-5" />เริ่มเดิน</a>
+                    @else
+                        <span aria-disabled="true" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-slate-200 px-2 text-sm font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            <flux:icon.footprints class="size-5" />ปิดโดยผู้ดูแล
+                        </span>
+                    @endif
                     <a href="{{ route('steps.evidence') }}" wire:navigate class="project-button bg-brand-50 px-2 text-brand-800 hover:bg-brand-100 dark:bg-teal-950 dark:text-brand-200 dark:hover:bg-brand-900">
                         <flux:icon.arrow-up-tray class="size-4.5" />ส่งหลักฐาน
                     </a>

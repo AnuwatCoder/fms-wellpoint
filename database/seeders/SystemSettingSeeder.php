@@ -17,6 +17,7 @@ class SystemSettingSeeder extends Seeder
             ['group' => 'project', 'key' => 'project.year_be', 'value' => 2570, 'description' => 'ปีโครงการ พ.ศ.', 'is_public' => true],
             ['group' => 'project', 'key' => 'project.timezone', 'value' => 'Asia/Bangkok', 'description' => 'เขตเวลาที่ใช้คำนวณวันกิจกรรม', 'is_public' => true],
             ['group' => 'steps', 'key' => 'steps.default_daily_goal', 'value' => 7000, 'description' => 'เป้าหมายจำนวนก้าวเริ่มต้นต่อวัน', 'is_public' => true],
+            ['group' => 'steps', 'key' => 'steps.walking_enabled', 'value' => true, 'description' => 'เปิดให้สมาชิกใช้งานระบบนับก้าวสด', 'is_public' => true],
             ['group' => 'points', 'key' => 'points.maximum_walking_points_per_day', 'value' => 5, 'description' => 'คะแนนจากการเดินสูงสุดต่อวัน', 'is_public' => true],
             ['group' => 'privacy', 'key' => 'leaderboard.show_real_name_by_default', 'value' => false, 'description' => 'ค่าเริ่มต้นการแสดงชื่อจริงบนอันดับ', 'is_public' => true],
         ];

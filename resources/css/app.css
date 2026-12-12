@@ -89,7 +89,85 @@ cropper-canvas {
 
 @layer components {
     .health-background {
-        @apply bg-[#f2f3f7] text-slate-950 antialiased dark:bg-slate-950 dark:text-slate-50;
+        @apply text-slate-950 antialiased dark:text-slate-50;
+        background-color: #f3f7f6;
+        background-image:
+            radial-gradient(circle at 8% 0%, rgb(45 212 191 / 0.16), transparent 30rem),
+            radial-gradient(circle at 96% 12%, rgb(56 189 248 / 0.10), transparent 28rem),
+            linear-gradient(rgb(15 118 110 / 0.025) 1px, transparent 1px),
+            linear-gradient(90deg, rgb(15 118 110 / 0.025) 1px, transparent 1px);
+        background-size: auto, auto, 2.75rem 2.75rem, 2.75rem 2.75rem;
+    }
+    .dark .health-background {
+        background-color: #020617;
+        background-image:
+            radial-gradient(circle at 8% 0%, rgb(20 184 166 / 0.13), transparent 30rem),
+            radial-gradient(circle at 96% 12%, rgb(14 165 233 / 0.08), transparent 28rem),
+            linear-gradient(rgb(255 255 255 / 0.018) 1px, transparent 1px),
+            linear-gradient(90deg, rgb(255 255 255 / 0.018) 1px, transparent 1px);
+    }
+    .app-loading-screen {
+        background:
+            radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.92), rgb(240 253 250 / 0.88) 42%, rgb(226 247 245 / 0.82)),
+            rgb(240 253 250 / 0.94);
+        backdrop-filter: blur(1.25rem);
+    }
+    .dark .app-loading-screen {
+        background:
+            radial-gradient(circle at 50% 42%, rgb(15 23 42 / 0.96), rgb(2 44 43 / 0.93) 48%, rgb(2 6 23 / 0.96)),
+            rgb(2 6 23 / 0.96);
+    }
+    .app-loading-glow {
+        @apply pointer-events-none absolute rounded-full blur-3xl;
+        animation: app-loading-float 4s ease-in-out infinite alternate;
+    }
+    .app-loading-glow-start {
+        @apply -top-24 -left-20 size-72 bg-brand-300/25 dark:bg-brand-500/15;
+    }
+    .app-loading-glow-end {
+        @apply -right-24 -bottom-28 size-80 bg-sky-300/25 dark:bg-sky-500/10;
+        animation-delay: -2s;
+    }
+    .app-loading-motion {
+        @apply relative grid size-40 place-items-center rounded-full;
+        background: radial-gradient(circle, rgb(255 255 255 / 0.9), rgb(204 251 241 / 0.56) 48%, transparent 70%);
+    }
+    .dark .app-loading-motion {
+        background: radial-gradient(circle, rgb(15 118 110 / 0.28), rgb(15 23 42 / 0.25) 52%, transparent 70%);
+    }
+    .app-loading-orbit {
+        @apply absolute inset-3 rounded-full border border-dashed border-brand-300/80 dark:border-brand-600/60;
+        animation: app-loading-spin 8s linear infinite;
+    }
+    .app-loading-heart {
+        @apply relative grid size-20 place-items-center rounded-[1.75rem] bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-[0_18px_45px_rgba(13,148,136,0.28)] dark:from-brand-300 dark:to-brand-500 dark:text-slate-950;
+        animation: app-loading-heartbeat 1.45s ease-in-out infinite;
+    }
+    .app-loading-heart-ring {
+        @apply absolute inset-0 rounded-[1.75rem] border-2 border-brand-300/70;
+        animation: app-loading-pulse 1.45s ease-out infinite;
+    }
+    .app-loading-step {
+        @apply absolute z-10 grid place-items-center rounded-full bg-white text-brand-700 shadow-lg shadow-brand-900/10 ring-1 ring-brand-100 dark:bg-slate-800 dark:text-brand-300 dark:ring-brand-800;
+        animation: app-loading-step 1.2s ease-in-out infinite;
+    }
+    .app-loading-step-one {
+        @apply top-1 right-5 size-10;
+    }
+    .app-loading-step-two {
+        @apply right-0 bottom-8 size-9;
+        animation-delay: 0.2s;
+    }
+    .app-loading-step-three {
+        @apply bottom-0 left-8 size-8;
+        animation-delay: 0.4s;
+    }
+    .app-loading-progress {
+        @apply h-1.5 w-48 overflow-hidden rounded-full bg-brand-100 dark:bg-slate-700;
+    }
+    .app-loading-progress span {
+        @apply block h-full w-2/5 rounded-full bg-linear-to-r from-brand-400 via-brand-600 to-sky-500;
+        animation: app-loading-progress 1.3s ease-in-out infinite;
     }
     .health-title {
         @apply text-[2rem] leading-tight font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-white;
@@ -98,7 +176,7 @@ cropper-canvas {
         @apply flex items-center gap-2 text-base font-bold leading-snug sm:text-lg;
     }
     .health-card, .project-card {
-        @apply min-w-0 rounded-[1.35rem] bg-white p-[1.125rem] shadow-[0_2px_8px_rgba(15,23,42,0.025)] sm:p-6 dark:bg-slate-900;
+        @apply min-w-0 rounded-[1.35rem] bg-white/92 p-[1.125rem] shadow-[0_16px_40px_rgba(15,23,42,0.055)] ring-1 ring-white/80 backdrop-blur-sm sm:p-6 dark:bg-slate-900/90 dark:ring-white/5;
         overflow-wrap: anywhere;
     }
     .activity-rings {
@@ -158,5 +236,73 @@ cropper-canvas {
     }
     .project-tag {
         @apply inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-900 dark:text-brand-100;
+    }
+}
+
+@keyframes app-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes app-loading-heartbeat {
+    0%, 100% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.07);
+    }
+}
+
+@keyframes app-loading-pulse {
+    0% {
+        opacity: 0.65;
+        transform: scale(1);
+    }
+    75%, 100% {
+        opacity: 0;
+        transform: scale(1.45);
+    }
+}
+
+@keyframes app-loading-step {
+    0%, 100% {
+        transform: translateY(0) rotate(-8deg);
+    }
+    50% {
+        transform: translateY(-0.45rem) rotate(5deg);
+    }
+}
+
+@keyframes app-loading-progress {
+    0% {
+        transform: translateX(-105%);
+    }
+    100% {
+        transform: translateX(355%);
+    }
+}
+
+@keyframes app-loading-float {
+    from {
+        transform: translate3d(0, 0, 0) scale(0.95);
+    }
+    to {
+        transform: translate3d(1rem, 0.75rem, 0) scale(1.05);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-loading-glow,
+    .app-loading-orbit,
+    .app-loading-heart,
+    .app-loading-heart-ring,
+    .app-loading-step,
+    .app-loading-progress span {
+        animation: none;
+    }
+
+    .app-loading-progress span {
+        margin-inline: auto;
     }
 }

@@ -4,6 +4,8 @@
         @include('partials.head')
     </head>
     <body class="health-background min-h-screen">
+        <x-loading-screen />
+
         <div class="flex min-h-svh flex-col items-center justify-center gap-6 p-5 md:p-10">
             <div class="flex w-full max-w-sm flex-col gap-2">
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-2 font-medium" wire:navigate>

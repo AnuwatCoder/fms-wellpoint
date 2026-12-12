@@ -68,7 +68,6 @@ class RolePermissionSeeder extends Seeder
         $adminPermissions = array_values(array_diff($permissions, [
             'roles.manage',
             'audit.view',
-            'settings.manage',
         ]));
 
         Role::findOrCreate(UserRole::Staff->value, 'web')->syncPermissions($staffPermissions);

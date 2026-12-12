@@ -5,7 +5,9 @@
         <meta name="description" content="FMS WellPoint ระบบ Smart Health Bank สำหรับบุคลากรคณะวิทยาการจัดการ มหาวิทยาลัยสงขลานครินทร์ บันทึกก้าวเดินและสะสม WellPoint">
     </head>
     <body class="health-background min-h-screen pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
-        <header class="sticky top-0 z-50 bg-[#f2f3f7] dark:bg-slate-950">
+        <x-loading-screen />
+
+        <header class="sticky top-0 z-50 border-b border-white/60 bg-[#f3f7f6]/80 backdrop-blur-xl dark:border-white/5 dark:bg-slate-950/80">
             <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
                 <x-app-logo href="{{ route('home') }}" class="min-h-11 me-0 [&>div:last-child]:text-base [&>div:last-child]:font-bold" />
 

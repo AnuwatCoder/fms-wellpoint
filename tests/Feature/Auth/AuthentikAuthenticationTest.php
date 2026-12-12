@@ -1,0 +1,228 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\User;
+use App\UserRole;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\RedirectResponse;
+use Laravel\Socialite\Facades\Socialite;
+use Mockery;
+use SocialiteProviders\Manager\OAuth2\User as OpenIdUser;
+use SocialiteProviders\OpenIDConnect\Provider;
+use Tests\TestCase;
+
+class AuthentikAuthenticationTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    public function test_verified_authentik_identity_is_provisioned_and_logged_in(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->mockCallback($this->identity(
+            subject: 'authentik-user-123',
+            email: 'MEMBER@example.com',
+            name: 'Authentik Member',
+        ));
+
+        $response = $this->get(route('authentik.callback'));
+
+        $user = User::query()->where('authentik_id', 'authentik-user-123')->sole();
+
+        $response
+            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertSessionHas('authentik_id_token', 'signed-id-token');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('member@example.com', $user->email);
+        $this->assertSame('Authentik Member', $user->name);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertNotNull($user->approved_at);
+        $this->assertTrue($user->hasRole(UserRole::Staff->value));
+        $this->assertFalse($user->hasRole(UserRole::SuperAdmin->value));
+        $this->assertDatabaseHas('user_profiles', ['user_id' => $user->id, 'locale' => 'th']);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $user->id,
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'event' => 'authentik.user_provisioned',
+        ]);
+    }
+
+    public function test_existing_user_is_linked_by_email_and_keeps_their_role(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $user = User::factory()->pendingApproval()->create([
+            'name' => 'Old Name',
+            'email' => 'admin@example.com',
+        ]);
+        $user->assignRole(UserRole::Admin->value);
+
+        $this->mockCallback($this->identity(
+            subject: 'authentik-admin-456',
+            email: 'admin@example.com',
+            name: 'Updated Name',
+        ));
+
+        $this->get(route('authentik.callback'))->assertRedirect(route('dashboard', absolute: false));
+
+        $user->refresh();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('authentik-admin-456', $user->authentik_id);
+        $this->assertSame('Updated Name', $user->name);
+        $this->assertNotNull($user->approved_at);
+        $this->assertTrue($user->hasRole(UserRole::Admin->value));
+        $this->assertFalse($user->hasRole(UserRole::Staff->value));
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $user->id,
+            'event' => 'authentik.user_linked',
+        ]);
+    }
+
+    public function test_suspended_local_user_cannot_sign_in_through_authentik(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'suspended@example.com',
+            'status' => 'suspended',
+            'authentik_id' => null,
+        ]);
+        $this->mockCallback($this->identity(
+            subject: 'authentik-suspended-789',
+            email: 'suspended@example.com',
+            name: 'Suspended Member',
+        ));
+
+        $this->get(route('authentik.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'error');
+
+        $this->assertGuest();
+        $this->assertNull($user->refresh()->authentik_id);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_conflicting_subject_and_email_are_rejected_without_relinking_users(): void
+    {
+        $subjectOwner = User::factory()->create([
+            'authentik_id' => 'authentik-conflict',
+            'email' => 'first@example.com',
+        ]);
+        $emailOwner = User::factory()->create([
+            'authentik_id' => null,
+            'email' => 'second@example.com',
+        ]);
+        $this->mockCallback($this->identity(
+            subject: 'authentik-conflict',
+            email: 'second@example.com',
+            name: 'Conflicting Identity',
+        ));
+
+        $this->get(route('authentik.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'error');
+
+        $this->assertGuest();
+        $this->assertSame('first@example.com', $subjectOwner->refresh()->email);
+        $this->assertNull($emailOwner->refresh()->authentik_id);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_logout_uses_the_authentik_end_session_flow_when_an_id_token_exists(): void
+    {
+        $user = User::factory()->create();
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('logout')
+            ->once()
+            ->with('signed-id-token', route('authentik.logged-out'))
+            ->andReturn(new RedirectResponse('https://auth.example.test/end-session'));
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('oidc_authentik')
+            ->andReturn($provider);
+
+        $this->withSession(['authentik_id_token' => 'signed-id-token'])
+            ->actingAs($user)
+            ->post(route('logout'))
+            ->assertRedirect('https://auth.example.test/end-session');
+
+        $this->assertGuest();
+    }
+
+    public function test_post_logout_callback_requires_the_matching_state(): void
+    {
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('validateLogoutState')->once()->andReturnFalse();
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('oidc_authentik')
+            ->andReturn($provider);
+
+        $this->get(route('authentik.logged-out'))->assertForbidden();
+    }
+
+    public function test_post_logout_callback_ends_the_local_session_when_state_matches(): void
+    {
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('validateLogoutState')->once()->andReturnTrue();
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('oidc_authentik')
+            ->andReturn($provider);
+
+        $this->get(route('authentik.logged-out'))->assertRedirect(route('home'));
+
+        $this->assertGuest();
+    }
+
+    public function test_authentik_name_is_escaped_when_rendered_after_sign_in(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->mockCallback($this->identity(
+            subject: 'authentik-unsafe-name',
+            email: 'safe@example.com',
+            name: '<script>alert("xss")</script>',
+        ));
+
+        $this->get(route('authentik.callback'))->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;', false)
+            ->assertDontSee('<script>alert("xss")</script>', false);
+    }
+
+    private function mockCallback(OpenIdUser $identity): void
+    {
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('user')->once()->andReturn($identity);
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('oidc_authentik')
+            ->andReturn($provider);
+    }
+
+    private function identity(string $subject, string $email, string $name): OpenIdUser
+    {
+        return (new OpenIdUser)
+            ->setRaw([
+                'sub' => $subject,
+                'email' => $email,
+                'name' => $name,
+                'role' => UserRole::SuperAdmin->value,
+            ])
+            ->map([
+                'id' => $subject,
+                'email' => $email,
+                'name' => $name,
+                'role' => UserRole::SuperAdmin->value,
+            ])
+            ->setAccessTokenResponseBody(['id_token' => 'signed-id-token']);
+    }
+}

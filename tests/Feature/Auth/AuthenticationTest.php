@@ -3,93 +3,61 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Features;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use RefreshDatabase;
+    use LazilyRefreshDatabase;
 
-    public function test_login_screen_can_be_rendered(): void
+    public function test_login_screen_only_offers_authentik(): void
     {
-        $response = $this->get(route('login'));
-
-        $response->assertOk();
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('เข้าสู่ระบบหรือสมัครสมาชิกด้วย Authentik')
+            ->assertSee(route('authentik.redirect'), false)
+            ->assertDontSee('name="password"', false)
+            ->assertDontSee('name="email"', false);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_local_password_login_and_registration_are_disabled(): void
+    {
+        $this->post('/login', [
+            'email' => 'member@example.com',
+            'password' => 'password',
+        ])->assertStatus(405);
+
+        $this->post('/register', [
+            'name' => 'Member',
+            'email' => 'member@example.com',
+            'password' => 'password',
+        ])->assertStatus(405);
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_user_without_an_authentik_session_can_still_log_out_locally(): void
     {
         $user = User::factory()->create();
 
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('dashboard', absolute: false));
-
-        $this->assertAuthenticated();
-    }
-
-    public function test_users_can_not_authenticate_with_invalid_password(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
-
-        $response->assertSessionHasErrorsIn('email');
+        $this->actingAs($user)
+            ->post(route('logout'))
+            ->assertRedirect(route('home'));
 
         $this->assertGuest();
     }
 
-    public function test_suspended_users_cannot_authenticate_with_a_valid_password(): void
+    public function test_unverified_legacy_session_is_asked_to_sign_in_with_authentik_again(): void
     {
-        $user = User::factory()->create(['status' => 'suspended']);
+        $user = User::factory()->unverified()->create();
 
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertRedirect(route('verification.notice'));
 
-        $response->assertSessionHasErrorsIn('email');
-
-        $this->assertGuest();
-    }
-
-    public function test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge(): void
-    {
-        $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-        ]);
-
-        $user = User::factory()->withTwoFactor()->create();
-
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
-
-        $response->assertRedirect(route('two-factor.login'));
-        $this->assertGuest();
-    }
-
-    public function test_users_can_logout(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->post(route('logout'));
-
-        $response->assertRedirect(route('home'));
-
-        $this->assertGuest();
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('ออกจากระบบแล้วเข้าสู่ระบบด้วย Authentik อีกครั้ง');
     }
 }

@@ -4,6 +4,8 @@
         @include('partials.head')
     </head>
     <body class="health-background min-h-screen">
+        <x-loading-screen />
+
         <flux:sidebar sticky collapsible="mobile" class="border-e border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
             <flux:sidebar.header>
                 <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
@@ -12,6 +14,7 @@
 
             @php
                 $inAdmin = request()->routeIs('admin.*', 'project.admin');
+                $canManageWalking = auth()->user()->hasRole(\App\UserRole::Admin->value) || auth()->user()->can('settings.manage');
                 $adminSections = array_filter([
                     'categories' => ['tag', 'หมวดหมู่กิจกรรม'],
                     'activities' => ['clipboard-document-list', 'จัดกิจกรรมและตรวจผล'],
@@ -52,8 +55,13 @@
                     @endcan
                 </x-sidebar-section>
 
-                @if ($adminSections || auth()->user()->can('evidences.review'))
+                @if ($adminSections || auth()->user()->can('evidences.review') || $canManageWalking)
                     <x-sidebar-section admin :open="$inAdmin">
+                        @if ($canManageWalking)
+                            <flux:sidebar.item icon="cog" :href="route('admin.walking-setting.edit')" :current="request()->routeIs('admin.walking-setting.*')" wire:navigate>
+                                ตั้งค่าการเดิน
+                            </flux:sidebar.item>
+                        @endif
                         @can('evidences.review')
                             <flux:sidebar.item icon="document-check" :href="route('admin.evidences')" :current="request()->routeIs('admin.evidences*')" wire:navigate>
                                 ตรวจหลักฐานจำนวนก้าว
@@ -77,9 +85,6 @@
                     <flux:sidebar.item icon="user-round" :href="route('profile.edit')" :current="request()->routeIs('profile.*')" wire:navigate>
                         โปรไฟล์
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="lock-closed" :href="route('security.edit')" :current="request()->routeIs('security.*')" wire:navigate>
-                        ความปลอดภัย
-                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 
@@ -93,7 +98,7 @@
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
         </flux:sidebar>
 
-        <flux:header class="sticky top-0 z-10 bg-[#f2f3f7]/85 px-4 backdrop-blur-xl lg:hidden dark:bg-slate-950/85">
+        <flux:header class="sticky top-0 z-10 border-b border-white/60 bg-[#f3f7f6]/80 px-4 backdrop-blur-xl lg:hidden dark:border-white/5 dark:bg-slate-950/80">
             <div class="flex min-w-0 items-center gap-1">
                 <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
                 <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-2 rounded-xl px-1.5 py-1">
@@ -166,7 +171,7 @@
                 ['steps.walking', 'footprints', 'การเดิน', 'steps.submit', ['steps.*']],
                 ['activities.index', 'activity', 'กิจกรรม', 'activities.view', ['activities.*', 'challenges.*', 'rewards.*']],
                 ['leaderboard', 'trophy', 'อันดับ', 'leaderboard.view', ['leaderboard']],
-                ['profile.edit', 'user-round', 'โปรไฟล์', null, ['profile.*', 'security.*']],
+                ['profile.edit', 'user-round', 'โปรไฟล์', null, ['profile.*']],
             ] as [$route, $icon, $label, $permission, $patterns])
                 @if (! $permission || auth()->user()->can($permission))
                     <a href="{{ route($route) }}" @if ($route !== 'activities.index') wire:navigate @endif

@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\PointWallet;
 use App\Models\StepRecord;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\DashboardMetrics;
+use App\Services\WalkingFeature;
+use App\UserRole;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -29,6 +33,23 @@ class DashboardTest extends TestCase
         $response->assertOk()
             ->assertSee('สุขภาพของฉันวันนี้')
             ->assertSee('ยังไม่มีหลักฐานจำนวนก้าว');
+    }
+
+    public function test_dashboard_shows_when_walking_is_disabled_by_an_admin(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $user = User::factory()->create()->assignRole(UserRole::Staff->value);
+        SystemSetting::factory()->create([
+            'group' => 'steps',
+            'key' => WalkingFeature::SETTING_KEY,
+            'value' => false,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response
+            ->assertOk()
+            ->assertSee('ปิดโดยผู้ดูแล');
     }
 
     public function test_dashboard_escapes_the_authenticated_users_name(): void

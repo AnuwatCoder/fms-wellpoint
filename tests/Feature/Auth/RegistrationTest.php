@@ -2,51 +2,30 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Models\User;
-use App\UserRole;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Features;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\RedirectResponse;
+use Laravel\Socialite\Facades\Socialite;
+use Mockery;
+use SocialiteProviders\OpenIDConnect\Provider;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
-    use RefreshDatabase;
+    use LazilyRefreshDatabase;
 
-    protected function setUp(): void
+    public function test_registration_starts_the_authentik_flow(): void
     {
-        parent::setUp();
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('redirect')
+            ->once()
+            ->andReturn(new RedirectResponse('https://auth.example.test/authorize'));
 
-        $this->skipUnlessFortifyHas(Features::registration());
-    }
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('oidc_authentik')
+            ->andReturn($provider);
 
-    public function test_registration_screen_can_be_rendered(): void
-    {
-        $response = $this->get(route('register'));
-
-        $response->assertOk();
-    }
-
-    public function test_new_users_can_register(): void
-    {
-        $this->seed(RolePermissionSeeder::class);
-
-        $response = $this->post(route('register.store'), [
-            'name' => 'John Doe',
-            'email' => 'test@example.com',
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
-
-        $response->assertSessionHasNoErrors()
-            ->assertRedirect(route('dashboard', absolute: false));
-
-        $this->assertAuthenticated();
-
-        $user = User::query()->where('email', 'test@example.com')->firstOrFail();
-        $profile = $user->profile()->firstOrFail();
-
-        $this->assertTrue($user->hasRole(UserRole::Staff->value));
-        $this->assertModelExists($profile);
+        $this->get(route('register'))
+            ->assertRedirect('https://auth.example.test/authorize');
     }
 }

@@ -20,7 +20,7 @@ final class ProtectWebResponses
         $request->attributes->set('wellpoint_request_id', $id);
         Log::withContext(['request_id' => $id]);
         $actor = $request->user();
-        if ($actor instanceof User && $actor->status !== 'active') {
+        if ($actor instanceof User && ($actor->status !== 'active' || $actor->approved_at === null)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

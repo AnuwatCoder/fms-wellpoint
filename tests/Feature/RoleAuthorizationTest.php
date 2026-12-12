@@ -26,7 +26,7 @@ class RoleAuthorizationTest extends TestCase
         $this->assertFalse($user->can('settings.manage'));
     }
 
-    public function test_admin_can_review_evidence_but_cannot_manage_roles(): void
+    public function test_admin_can_review_evidence_and_manage_project_settings_but_cannot_manage_roles(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $user = User::factory()->create();
@@ -34,6 +34,7 @@ class RoleAuthorizationTest extends TestCase
 
         $this->assertTrue($user->can('evidences.review'));
         $this->assertTrue($user->can('reports.export'));
+        $this->assertTrue($user->can('settings.manage'));
         $this->assertFalse($user->can('roles.manage'));
     }
 
