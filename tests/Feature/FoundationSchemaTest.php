@@ -55,7 +55,6 @@ class FoundationSchemaTest extends TestCase
     public function test_production_seeders_create_configuration_without_mock_users(): void
     {
         config()->set('wellpoint.bootstrap_super_admin.email');
-        config()->set('wellpoint.bootstrap_super_admin.password');
 
         $this->seed(DatabaseSeeder::class);
 
@@ -68,7 +67,6 @@ class FoundationSchemaTest extends TestCase
     public function test_default_step_point_tiers_match_the_approved_business_rules(): void
     {
         config()->set('wellpoint.bootstrap_super_admin.email');
-        config()->set('wellpoint.bootstrap_super_admin.password');
 
         $this->seed(DatabaseSeeder::class);
 

@@ -55,7 +55,6 @@ class RoleAuthorizationTest extends TestCase
         config()->set('wellpoint.bootstrap_super_admin', [
             'name' => 'Foundation Admin',
             'email' => 'foundation-admin@example.com',
-            'password' => 'a-secure-bootstrap-password',
         ]);
         $this->seed(RolePermissionSeeder::class);
 
@@ -65,6 +64,7 @@ class RoleAuthorizationTest extends TestCase
         $profile = $user->profile()->firstOrFail();
 
         $this->assertTrue($user->hasRole(UserRole::SuperAdmin->value));
+        $this->assertNull($user->password);
         $this->assertNotNull($user->email_verified_at);
         $this->assertModelExists($profile);
     }

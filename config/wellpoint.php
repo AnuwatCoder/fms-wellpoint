@@ -44,6 +44,5 @@ return [
     'bootstrap_super_admin' => [
         'name' => env('FMS_SUPER_ADMIN_NAME', 'ผู้ดูแลระบบสูงสุด'),
         'email' => env('FMS_SUPER_ADMIN_EMAIL', ''),
-        'password' => env('FMS_SUPER_ADMIN_PASSWORD', ''),
     ],
 ];

@@ -31,7 +31,7 @@ php artisan migrate --seed
 composer run dev
 ```
 
-ตั้งค่า `DB_*` ใน `.env` ให้ชี้ไปยัง PostgreSQL ก่อน migrate. ระบบจะไม่สร้างผู้ใช้จำลองใน production. หากต้องการ bootstrap Super Admin ให้กำหนด `FMS_SUPER_ADMIN_EMAIL` และ `FMS_SUPER_ADMIN_PASSWORD` (อย่างน้อย 12 ตัวอักษร) ก่อน `migrate --seed` แล้วนำค่า password ออกจาก environment หลังดำเนินการสำเร็จ
+ตั้งค่า `DB_*` ใน `.env` ให้ชี้ไปยัง PostgreSQL ก่อน migrate. ระบบจะไม่สร้างผู้ใช้จำลองใน production. หากต้องการ bootstrap Super Admin สำหรับ OIDC ให้กำหนด `FMS_SUPER_ADMIN_EMAIL` ก่อน `migrate --seed` แล้วนำค่าอีเมลออกจาก environment หลังดำเนินการสำเร็จ
 
 เปิดแอปที่ `http://localhost:8000` เมื่อใช้ `composer run dev`
 

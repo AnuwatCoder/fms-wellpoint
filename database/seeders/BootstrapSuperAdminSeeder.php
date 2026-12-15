@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 class BootstrapSuperAdminSeeder extends Seeder
@@ -16,26 +15,29 @@ class BootstrapSuperAdminSeeder extends Seeder
     public function run(): void
     {
         $email = (string) config('wellpoint.bootstrap_super_admin.email');
-        $password = (string) config('wellpoint.bootstrap_super_admin.password');
 
-        if ($email === '' && $password === '') {
+        if ($email === '') {
             return;
         }
 
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($password) < 12) {
-            throw new RuntimeException('Bootstrap super admin requires a valid email and a password of at least 12 characters.');
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException('Bootstrap super admin requires a valid email.');
         }
 
         $user = User::query()->firstOrCreate(
             ['email' => $email],
             [
                 'name' => (string) config('wellpoint.bootstrap_super_admin.name'),
-                'password' => Hash::make($password),
+                'password' => null,
                 'email_verified_at' => now(),
                 'status' => 'active',
                 'joined_project_at' => now(),
             ],
         );
+
+        if ($user->password !== null) {
+            $user->forceFill(['password' => null])->save();
+        }
 
         $user->assignRole(UserRole::SuperAdmin->value);
         $user->profile()->firstOrCreate([], ['locale' => 'th']);

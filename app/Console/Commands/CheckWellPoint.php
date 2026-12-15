@@ -66,7 +66,7 @@ final class CheckWellPoint extends Command
             $checks['postgres'] = config('database.default') === 'pgsql';
             $checks['shared_cache'] = in_array(config('cache.default'), ['database', 'redis'], true);
             $checks['async_queue'] = in_array(config('queue.default'), ['database', 'redis', 'sqs'], true);
-            $checks['bootstrap_disabled'] = blank(config('wellpoint.bootstrap_super_admin.password'));
+            $checks['bootstrap_disabled'] = blank(config('wellpoint.bootstrap_super_admin.email'));
             $checks['mailer'] = ! in_array(config('mail.default'), ['array', 'log'], true);
             $checks['vapid'] = filled(config('wellpoint.vapid.publicKey')) && filled(config('wellpoint.vapid.privateKey')) && filled(config('wellpoint.vapid.subject'));
             $checks['retention'] = filter_var(config('wellpoint.evidence.retention_days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 36500]]) !== false;

@@ -37,6 +37,7 @@ class AuthentikAuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertSame('member@example.com', $user->email);
         $this->assertSame('Authentik Member', $user->name);
+        $this->assertNull($user->password);
         $this->assertNotNull($user->email_verified_at);
         $this->assertNotNull($user->approved_at);
         $this->assertTrue($user->hasRole(UserRole::Staff->value));
@@ -73,6 +74,7 @@ class AuthentikAuthenticationTest extends TestCase
         $this->assertDatabaseCount('users', 1);
         $this->assertSame('authentik-admin-456', $user->authentik_id);
         $this->assertSame('Updated Name', $user->name);
+        $this->assertNull($user->password);
         $this->assertNotNull($user->approved_at);
         $this->assertTrue($user->hasRole(UserRole::Admin->value));
         $this->assertFalse($user->hasRole(UserRole::Staff->value));
