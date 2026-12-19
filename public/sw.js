@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'fms-wellpoint-v4';
+const CACHE_VERSION = 'fms-wellpoint-v5';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const PRECACHE = [

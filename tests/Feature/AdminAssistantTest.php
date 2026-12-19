@@ -67,8 +67,9 @@ class AdminAssistantTest extends TestCase
         $this->submission();
         $this->actingAs($this->admin)->get('/admin/evidences')->assertOk()
             ->assertSee('วันที่จาก OCR ต่าง')->assertSee('ยอดก้าวจาก OCR ต่าง')->assertSee('ความมั่นใจของ OCR ต่ำ')->assertSee('ให้ AI ช่วยร่าง');
-        $this->get('/admin/project/activities')->assertOk()->assertSee('ตรวจที่มาของภาพซ้ำ')->assertSee('ช่วยร่างชื่อและรายละเอียดกิจกรรม');
-        $this->get('/admin/project/challenges')->assertOk()->assertSee('ช่วยร่างชื่อและรายละเอียดภารกิจ');
+        $this->get('/admin/project/activities?tab=reviews')->assertOk()->assertSee('ตรวจที่มาของภาพซ้ำ');
+        $this->get('/admin/project/activities?create=1')->assertOk()->assertSee('ช่วยร่างชื่อและรายละเอียดกิจกรรม');
+        $this->get('/admin/project/challenges?create=1')->assertOk()->assertSee('ช่วยร่างชื่อและรายละเอียดภารกิจ');
         $this->get('/admin/project/rewards')->assertOk()->assertDontSee('ให้ AI ช่วยร่าง');
         $this->get('/admin/ai')->assertForbidden();
         $this->evidence->update(['ocr_steps' => null, 'ocr_date' => null]);

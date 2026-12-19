@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -15,6 +16,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Challenge extends Model
 {
     use SoftDeletes;
+
+    /** @return HasMany<ChallengeParticipant, $this> */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(ChallengeParticipant::class);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

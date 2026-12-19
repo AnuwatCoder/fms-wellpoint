@@ -31,17 +31,26 @@ class SidebarNavigationTest extends TestCase
     {
         $user = User::factory()->create()->assignRole('admin');
 
-        foreach ([route('admin.walking-setting.edit'), route('admin.evidences'), route('project.admin', 'categories')] as $url) {
+        foreach ([route('admin.evidences'), route('project.admin', 'categories')] as $url) {
             $response = $this->actingAs($user)->get($url)->assertOk();
+            $response->assertDontSee(['ตั้งค่าการเดิน', '/admin/walking-setting']);
             $response->assertSeeInOrder([
                 'เมนูผู้ใช้ทั่วไป', 'ภารกิจและเหรียญ', 'เมนูผู้ดูแลระบบ',
-                route('admin.walking-setting.edit'), route('admin.evidences'), route('project.admin', 'categories'),
+                route('admin.evidences'), route('project.admin', 'categories'),
                 route('project.admin', 'activities'), route('project.admin', 'challenges'),
                 route('project.admin', 'badges'), route('project.admin', 'rewards'), 'บัญชีของฉัน',
             ]);
             $adminGroup = str($response->getContent())->before('เมนูผู้ดูแลระบบ')->afterLast('<details')->before('>');
             $this->assertTrue($adminGroup->contains(' open'));
         }
+    }
+
+    public function test_admin_cannot_enable_live_tracking(): void
+    {
+        $admin = User::factory()->create()->assignRole('admin');
+
+        $this->actingAs($admin)->get('/admin/walking-setting')->assertNotFound();
+        $this->put('/admin/walking-setting', ['enabled' => '1'])->assertNotFound();
     }
 
     public function test_management_permissions_are_independent_of_evidence_review(): void

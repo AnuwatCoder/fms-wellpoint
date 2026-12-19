@@ -112,6 +112,81 @@ class ProjectTest extends TestCase
         $this->post('/activities/'.$activity->id, ['request_id' => Str::uuid()->toString()])->assertSessionHasErrors('activity');
     }
 
+    public function test_admin_can_open_a_category_and_filter_its_activities_before_editing(): void
+    {
+        $activity = $this->activity('step_count');
+        $this->activity('photo')->update(['status' => 'draft']);
+        $other = ActivityCategory::create(['name' => 'เรียนรู้', 'slug' => 'learning', 'is_active' => false]);
+        $this->activity('manual_check_in')->update(['activity_category_id' => $other->id]);
+
+        $this->actingAs($this->admin)->get('/admin/project/categories?filter=active')
+            ->assertOk()->assertSee('2 กิจกรรม')->assertDontSee('เรียนรู้')
+            ->assertSee(route('project.admin', ['activities', 'category' => $this->category->id]));
+        $filters = ['q' => 'ออกกำลัง', 'filter' => 'published', 'category' => $this->category->id];
+        $edit = route('project.admin', ['activities', 'edit' => $activity->id, ...$filters]);
+        $this->get(route('project.admin', ['activities', ...$filters]))
+            ->assertOk()->assertSee('พบ 1 รายการ')->assertSee('ก้าวที่ยืนยันวันนี้')->assertSee($edit);
+        $this->get($edit)->assertOk()->assertSee('จำนวนก้าวขั้นต่ำ');
+        $this->post(route('project.save', ['activities', $activity->id, ...$filters]), [
+            'activity_category_id' => $this->category->id, 'name' => 'ออกกำลัง', 'points' => 4,
+            'frequency' => 'daily', 'evidence_type' => 'step_count', 'approval_mode' => 'automatic',
+            'minimum_steps' => 7000, 'status' => 'published',
+        ])->assertRedirect(route('project.admin', ['activities', ...$filters]));
+        $this->assertSame(7000, $activity->refresh()->configuration['minimum_steps']);
+    }
+
+    public function test_review_queue_search_and_risk_filters_do_not_expose_self_review_controls(): void
+    {
+        $activity = $this->activity('admin_confirmation');
+        foreach ([$this->staff, $this->admin] as $user) {
+            $this->actingAs($user)->post('/activities/'.$activity->id, ['request_id' => (string) Str::uuid()])
+                ->assertSessionHasNoErrors();
+        }
+        $own = ActivitySubmission::query()->where('user_id', $this->admin->id)->sole();
+        $other = ActivitySubmission::query()->where('user_id', $this->staff->id)->sole();
+        $other->update(['risk_level' => 'high']);
+
+        $this->get('/admin/project/activities?tab=reviews')
+            ->assertOk()->assertSee('รอผู้ดูแลคนอื่นตรวจสอบ')
+            ->assertDontSee(route('project.review', $own))->assertSee(route('project.review', $other));
+        $this->get(route('project.admin', ['activities', 'tab' => 'reviews', 'filter' => 'high', 'q' => $this->staff->name]))
+            ->assertOk()->assertSee('พบ 1 รายการ')->assertSee(route('project.review', $other));
+        $this->get(route('project.admin', ['activities', 'tab' => 'reviews', 'filter' => 'low', 'q' => $this->staff->name]))
+            ->assertOk()->assertSee('ไม่พบรายการที่ตรงกับตัวกรอง');
+    }
+
+    public function test_challenges_with_participants_allow_description_and_status_edits_but_keep_existing_rules(): void
+    {
+        $item = $this->challenge();
+        $this->actingAs($this->staff)->post('/challenges/'.$item->id)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->get('/admin/project/challenges?filter=published')
+            ->assertOk()->assertSee('ผู้เข้าร่วม 1 คน');
+        $this->get('/admin/project/challenges?edit='.$item->id)
+            ->assertOk()->assertSee('มีผู้เข้าร่วมแล้ว')->assertSeeHtml('<fieldset disabled');
+
+        $fields = ['name' => 'เดินสะสม', 'description' => 'ภารกิจรายสัปดาห์', 'status' => 'completed'];
+        $url = '/admin/project/challenges/'.$item->id;
+        $this->post($url, $fields)->assertSessionHasNoErrors();
+        $this->assertSame('completed', $item->refresh()->status);
+        $this->assertSame('ภารกิจรายสัปดาห์', $item->description);
+        $this->post($url, [
+            ...$fields, 'period_type' => 'weekly', 'scope_type' => 'individual', 'metric' => 'verified_steps',
+            'target_value' => 1, 'bonus_points' => 8, 'starts_at' => '2027-01-29',
+        ])->assertSessionHasErrors('challenge');
+        $this->assertSame(5000, $item->refresh()->target_value);
+    }
+
+    public function test_badge_inventory_shows_the_criteria_and_number_of_recipients(): void
+    {
+        $badge = Badge::create(['key' => 'streak', 'name' => 'เดินทุกวัน', 'is_active' => true,
+            'rule_configuration' => ['metric' => 'streak_days', 'target' => 7]]);
+        $badge->awards()->create(['user_id' => $this->staff->id, 'awarded_at' => now()]);
+        $this->actingAs($this->admin)->get('/admin/project/badges?filter=active')
+            ->assertOk()->assertSee('วันเดินต่อเนื่อง · 7')->assertSee('1 คน');
+        $this->get('/admin/project/badges?filter=inactive')->assertOk()->assertDontSee('เดินทุกวัน');
+        $this->get('/admin/project/badges?edit='.$badge->id)->assertOk()->assertSee('เกณฑ์รับเหรียญ');
+    }
+
     public function test_automatic_activity_same_request_repeat_period_cap_and_bangkok_midnight(): void
     {
         $item = $this->activity('manual_check_in');
@@ -164,7 +239,9 @@ class ProjectTest extends TestCase
         $this->get($signed)->assertOk();
         $this->actingAs(User::factory()->create())->get($signed)->assertForbidden();
         $this->actingAs($this->admin)->get($signed)->assertOk();
-        $this->get('/admin/project/activities')->assertOk()->assertSee('เปิดดูภาพหลักฐาน');
+        $this->get('/admin/project/activities')->assertOk()->assertSee(route('project.admin', ['activities', 'tab' => 'reviews']));
+        $this->get('/admin/project/activities?tab=reviews')->assertOk()->assertSee('เปิดดูภาพหลักฐาน')
+            ->assertSeeHtml('aria-haspopup="dialog"')->assertSeeHtml('data-modal="evidence-preview"');
         $review = '/admin/project/review/'.$row->id;
         $this->post($review, ['decision' => 'rejected'])->assertSessionHasErrors('note');
         $this->post($review, ['decision' => 'approved'])->assertSessionHasNoErrors();
@@ -215,6 +292,73 @@ class ProjectTest extends TestCase
         $this->assertSame(4, ChallengeParticipant::where('status', 'completed')->count());
         $this->assertSame(32, (int) PointWallet::sum('available_points'));
         $this->assertDatabaseCount('challenge_progress', 4);
+    }
+
+    public function test_reward_inventory_search_and_availability_filters_apply_before_pagination(): void
+    {
+        foreach ([
+            'พร้อมส่ง' => [],
+            'หมดสต็อก' => ['stock_quantity' => 0],
+            'ปิดชั่วคราว' => ['is_active' => false],
+            'เริ่มพรุ่งนี้' => ['available_from' => now()->addDay()],
+            'หมดเวลา' => ['available_until' => now()->subDay()],
+        ] as $name => $attributes) {
+            Reward::create(['sku' => $name, 'name' => 'แก้ว'.$name, 'points_cost' => 10, 'stock_quantity' => 5, ...$attributes]);
+        }
+        foreach (range(1, 13) as $number) {
+            Reward::create(['sku' => "BAG-{$number}", 'name' => "กระเป๋ารุ่น {$number}", 'points_cost' => 25, 'stock_quantity' => 8]);
+        }
+
+        $this->actingAs($this->admin)->get(route('project.admin', ['rewards', 'q' => 'แก้ว', 'status' => 'available']))
+            ->assertOk()->assertSee('แก้วพร้อมส่ง')->assertSee('พบ 1 รายการ')->assertDontSee('กระเป๋ารุ่น');
+        $this->get('/admin/project/rewards?status=empty')->assertOk()->assertSee('แก้วหมดสต็อก')->assertDontSee('แก้วพร้อมส่ง');
+        $this->get('/admin/project/rewards?status=inactive')->assertOk()->assertSee('แก้วปิดชั่วคราว')->assertDontSee('แก้วพร้อมส่ง');
+        $this->get(route('project.admin', ['rewards', 'q' => 'กระเป๋า', 'status' => 'available', 'page' => 2]))
+            ->assertOk()->assertSee('กระเป๋ารุ่น 1')->assertDontSee('แก้วพร้อมส่ง');
+    }
+
+    public function test_editing_a_reward_returns_to_the_filtered_inventory_and_keeps_stock_protection(): void
+    {
+        $item = Reward::create(['sku' => 'BAG', 'name' => 'กระเป๋า', 'points_cost' => 20, 'stock_quantity' => 3]);
+        $filters = ['q' => 'กระเป๋า', 'page' => 2];
+        $edit = route('project.admin', ['rewards', 'edit' => $item->id, ...$filters]);
+        $save = route('project.save', ['rewards', $item->id, ...$filters]);
+
+        $this->actingAs($this->admin)->get('/admin/project/rewards?create=1')->assertOk()->assertSee('ชื่อรางวัล');
+        $this->get($edit)->assertOk()->assertSee($save)->assertSeeHtml('name="previous_stock" value="3"');
+        $this->post($save, ['name' => 'กระเป๋า', 'points_cost' => 25, 'previous_stock' => 3, 'stock_quantity' => 5, 'is_active' => 1])
+            ->assertRedirect(route('project.admin', ['rewards', ...$filters]));
+        $this->from($edit)->post($save, ['name' => 'กระเป๋า', 'points_cost' => 25, 'previous_stock' => 3, 'stock_quantity' => 7])
+            ->assertSessionHasErrors('stock_quantity');
+        $this->withCookie(session()->getName(), session()->getId())->get($edit)
+            ->assertOk()->assertSee('โหลดจำนวนล่าสุดแล้ว')->assertSeeHtml('name="previous_stock" value="5"');
+        $this->assertSame(5, $item->refresh()->stock_quantity);
+    }
+
+    public function test_pickup_search_uses_member_reward_or_short_reference_and_excludes_expired_codes_from_waiting(): void
+    {
+        $reward = Reward::create(['sku' => 'CUP', 'name' => 'แก้วเก็บความเย็น', 'points_cost' => 5, 'stock_quantity' => 1]);
+        $this->staff->update(['name' => 'มะลิ ตัวอย่าง']);
+        $references = [];
+        foreach (['open', 'expired', 'collected'] as $state) {
+            $entry = RewardRedemption::create([
+                'user_id' => $this->staff->id, 'reward_id' => $reward->id, 'points_spent' => 5,
+                'redemption_code' => (string) Str::uuid(), 'idempotency_key' => (string) Str::uuid(),
+                'status' => $state === 'collected' ? 'collected' : 'approved', 'redeemed_at' => now(),
+            ]);
+            if ($state === 'expired') {
+                $entry->expires_at = now()->toImmutable()->subMinute();
+                $entry->save();
+            }
+            $references[$state] = '#'.strtoupper(substr($entry->redemption_code, 0, 8));
+        }
+
+        $this->actingAs($this->admin)->get(route('project.admin', ['rewards', 'tab' => 'pickups', 'status' => 'approved', 'q' => 'มะลิ']))
+            ->assertOk()->assertSee($references['open'])->assertDontSee($references['expired'])->assertDontSee($references['collected']);
+        $this->get(route('project.admin', ['rewards', 'tab' => 'pickups', 'q' => $references['collected']]))
+            ->assertOk()->assertSee($references['collected'])->assertDontSee($references['open']);
+        $this->get(route('project.admin', ['rewards', 'tab' => 'pickups', 'status' => 'expired', 'q' => 'แก้วเก็บความเย็น']))
+            ->assertOk()->assertSee($references['expired'])->assertDontSee($references['open']);
     }
 
     public function test_redemption_rolls_back_on_insufficient_funds_and_cannot_double_spend_or_reuse_qr(): void

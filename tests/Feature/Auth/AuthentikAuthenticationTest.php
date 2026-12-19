@@ -7,6 +7,8 @@ use App\UserRole;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Exceptions;
+use InvalidArgumentException;
 use Laravel\Socialite\Facades\Socialite;
 use Mockery;
 use SocialiteProviders\Manager\OAuth2\User as OpenIdUser;
@@ -16,6 +18,23 @@ use Tests\TestCase;
 class AuthentikAuthenticationTest extends TestCase
 {
     use LazilyRefreshDatabase;
+
+    public function test_failed_oidc_discovery_returns_guests_to_login_with_a_safe_message(): void
+    {
+        Exceptions::fake();
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('redirect')->once()
+            ->andThrow(new InvalidArgumentException('Unable to get the OIDC configuration: 404 Not Found'));
+        Socialite::shouldReceive('driver')->once()->with('oidc_authentik')->andReturn($provider);
+
+        $response = $this->get(route('authentik.redirect'));
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'error')
+            ->assertSessionHas('status', 'ไม่สามารถเข้าสู่ระบบด้วย Authentik ได้ โปรดลองอีกครั้งหรือติดต่อผู้ดูแลระบบ');
+        $this->assertGuest();
+        Exceptions::assertReported(InvalidArgumentException::class);
+    }
 
     public function test_verified_authentik_identity_is_provisioned_and_logged_in(): void
     {
@@ -31,7 +50,7 @@ class AuthentikAuthenticationTest extends TestCase
         $user = User::query()->where('authentik_id', 'authentik-user-123')->sole();
 
         $response
-            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertRedirect(route('health-profile.edit'))
             ->assertSessionHas('authentik_id_token', 'signed-id-token');
 
         $this->assertAuthenticatedAs($user);
@@ -191,7 +210,13 @@ class AuthentikAuthenticationTest extends TestCase
             name: '<script>alert("xss")</script>',
         ));
 
-        $this->get(route('authentik.callback'))->assertRedirect(route('dashboard', absolute: false));
+        $this->get(route('authentik.callback'))->assertRedirect(route('health-profile.edit'));
+        $this->put(route('health-profile.update'), [
+            'leaderboard_alias' => 'นักเดิน',
+            'weight_kg' => 60,
+            'height_cm' => 165,
+            'age' => 30,
+        ])->assertRedirect(route('dashboard', absolute: false));
 
         $this->get(route('dashboard'))
             ->assertOk()

@@ -4,12 +4,11 @@ use App\Http\Controllers\AdminAssistantController;
 use App\Http\Controllers\AiAdminController;
 use App\Http\Controllers\AuthentikSessionController;
 use App\Http\Controllers\EvidenceExportController;
+use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\MemberCoachController;
 use App\Http\Controllers\SmartOcrController;
 use App\Http\Controllers\StepEvidenceFileController;
-use App\Http\Controllers\WalkingSessionController;
-use App\Http\Controllers\WalkingSettingController;
-use App\Http\Middleware\EnsureWalkingIsEnabled;
+use App\Http\Middleware\EnsureHealthProfileIsComplete;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -18,6 +17,7 @@ Route::middleware(['guest', 'throttle:20,1'])
     ->controller(AuthentikSessionController::class)
     ->group(function () {
         Route::get('login', 'create')->name('login');
+        Route::post('auth/demo', 'demo')->name('auth.demo');
         Route::get('register', 'redirect')->name('register');
         Route::get('auth/authentik/redirect', 'redirect')->name('authentik.redirect');
         Route::get('auth/callback', 'callback')->name('authentik.callback');
@@ -33,6 +33,11 @@ Route::view('email/verify', 'pages::auth.authentik-identity-refresh')
     ->name('verification.notice');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/health-profile', [HealthProfileController::class, 'edit'])->name('health-profile.edit');
+    Route::put('settings/health-profile', [HealthProfileController::class, 'update'])->name('health-profile.update');
+});
+
+Route::middleware(['auth', 'verified', EnsureHealthProfileIsComplete::class])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
     Route::prefix('coach')->name('coach.')->middleware('permission:dashboard.view')->group(function () {
@@ -49,14 +54,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['permission:steps.submit', 'throttle:3,1,smart-ocr'])
         ->name('steps.smart-ocr');
 
-    Route::livewire('steps/walking', 'pages::steps.walking')
-        ->middleware(['permission:steps.submit', EnsureWalkingIsEnabled::class])
-        ->name('steps.walking');
-
-    Route::post('steps/walking-sessions', [WalkingSessionController::class, 'store'])
-        ->middleware(['permission:steps.submit', EnsureWalkingIsEnabled::class, 'throttle:30,1'])
-        ->name('steps.walking-sessions.store');
-
     Route::get('steps/evidence/{evidence}/file', StepEvidenceFileController::class)
         ->whereNumber('evidence')
         ->middleware('signed')
@@ -67,13 +64,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('leaderboard');
 
     Route::prefix('admin')->name('admin.')->group(function () {
-        Route::controller(WalkingSettingController::class)
-            ->middleware('role_or_permission:admin|settings.manage')
-            ->group(function () {
-                Route::get('walking-setting', 'edit')->name('walking-setting.edit');
-                Route::put('walking-setting', 'update')->name('walking-setting.update');
-            });
-
         Route::prefix('assistant')->name('assistant.')->controller(AdminAssistantController::class)
             ->middleware('throttle:10,1,admin-assistant')->group(function () {
                 Route::post('steps/{evidence}', 'steps')->whereNumber('evidence')->middleware('permission:evidences.review')->name('steps');
@@ -97,6 +87,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 
-require __DIR__.'/settings.php';
-
-require __DIR__.'/project.php';
+Route::middleware(EnsureHealthProfileIsComplete::class)->group(function () {
+    require __DIR__.'/settings.php';
+    require __DIR__.'/project.php';
+});

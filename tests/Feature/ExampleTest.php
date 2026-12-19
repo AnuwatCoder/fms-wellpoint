@@ -15,6 +15,8 @@ class ExampleTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk()
+            ->assertSee('เปลี่ยนโหมดสี')
+            ->assertSeeText([__('Light'), __('Dark'), __('System')])
             ->assertSee('ทุกก้าวมีความหมาย')
             ->assertSee('ข้อมูลสุขภาพเป็นของคุณ')
             ->assertSee('Phase 6.3');

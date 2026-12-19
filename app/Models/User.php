@@ -22,6 +22,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * @property int $id
  * @property string|null $authentik_id
+ * @property bool $requires_health_profile
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -37,6 +38,7 @@ use Spatie\Permission\Traits\HasRoles;
 #[Fillable([
     'department_id',
     'authentik_id',
+    'requires_health_profile',
     'employee_no',
     'name',
     'email',
@@ -112,6 +114,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function casts(): array
     {
         return [
+            'requires_health_profile' => 'boolean',
             'email_verified_at' => 'datetime',
             'approved_at' => 'datetime',
             'password' => 'hashed',

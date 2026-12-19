@@ -33,4 +33,4 @@
 
 ## Next phase
 
-Phase 2 is documented in `docs/PHASE_2.md`. The next delivery phase is live step counting with capability detection, an explicit sensor-permission flow and idempotent session sync.
+Phase 2 is documented in `docs/PHASE_2.md`.

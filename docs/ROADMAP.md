@@ -27,15 +27,9 @@ Exit gate: duplicate/idempotency tests, file security, access-control tests and 
 
 Implementation status: application features, SQLite test coverage, production build and static analysis are complete. The full test suite including the transaction tests passed against isolated PostgreSQL 16.3 in [Phase 5](PHASE_5.md).
 
-## Phase 3 — Live Step Counter
+## Phase 3 — Live step counter (retired)
 
-1. Capability detection and explicit sensor permission UI.
-2. Filtered foreground-only step-estimation algorithm with documented accuracy limits.
-3. Pause/resume/stop session lifecycle and overlap detection.
-4. IndexedDB pending-session store, foreground sync and Background Sync enhancement where supported.
-5. Physical Android/iOS device accuracy and lifecycle test matrix.
-
-Exit gate: no simulated production steps, sensor estimates are labelled, hidden/screen-off behavior is safe, sync is idempotent.
+Members submit screenshots from their health app at `/steps/evidence`. Existing session records are preserved.
 
 ## Phase 4 — Activities and gamification (implemented)
 

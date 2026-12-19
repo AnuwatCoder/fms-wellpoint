@@ -6,6 +6,7 @@
                 <p class="text-sm font-semibold {{ $admin ? 'text-indigo-700 dark:text-indigo-300' : 'text-brand-700 dark:text-brand-300' }}">{{ $admin ? 'ผู้ดูแลระบบ' : 'FMS WellPoint' }}</p>
                 <h1 class="health-title mt-1">{{ $title }}</h1>
             </div>
+            {{ $actions ?? '' }}
             @unless($admin)
                 <a href="{{ route('notices.index') }}" class="project-link shrink-0 rounded-full bg-white px-3 dark:bg-slate-900" aria-label="แจ้งเตือน"><flux:icon.bell class="size-5" /></a>
             @endunless

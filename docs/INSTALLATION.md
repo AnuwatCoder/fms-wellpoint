@@ -6,7 +6,7 @@
 - Composer 2
 - Node.js 24 LTS-compatible runtime and npm
 - PostgreSQL 15 or newer recommended
-- HTTPS for production sensor, service worker, push and Passkey features
+- HTTPS for production service worker, push and Passkey features
 
 ## Local installation
 

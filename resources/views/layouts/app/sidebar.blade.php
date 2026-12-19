@@ -14,7 +14,6 @@
 
             @php
                 $inAdmin = request()->routeIs('admin.*', 'project.admin');
-                $canManageWalking = auth()->user()->hasRole(\App\UserRole::Admin->value) || auth()->user()->can('settings.manage');
                 $adminSections = array_filter([
                     'categories' => ['tag', 'หมวดหมู่กิจกรรม'],
                     'activities' => ['clipboard-document-list', 'จัดกิจกรรมและตรวจผล'],
@@ -35,10 +34,7 @@
                         </flux:sidebar.item>
                     @endcan
                     @can('steps.submit')
-                        <flux:sidebar.item icon="footprints" :href="route('steps.walking')" :current="request()->routeIs('steps.walking*')" wire:navigate>
-                            นับก้าวสด
-                        </flux:sidebar.item>
-                        <flux:sidebar.item icon="smartphone" :href="route('steps.evidence')" :current="request()->routeIs('steps.evidence*')" wire:navigate>
+                        <flux:sidebar.item icon="arrow-up-tray" :href="route('steps.evidence')" :current="request()->routeIs('steps.evidence*')" wire:navigate>
                             ส่งหลักฐานจำนวนก้าว
                         </flux:sidebar.item>
                     @endcan
@@ -55,13 +51,8 @@
                     @endcan
                 </x-sidebar-section>
 
-                @if ($adminSections || auth()->user()->can('evidences.review') || $canManageWalking)
+                @if ($adminSections || auth()->user()->can('evidences.review') || auth()->user()->hasRole(\App\UserRole::SuperAdmin->value))
                     <x-sidebar-section admin :open="$inAdmin">
-                        @if ($canManageWalking)
-                            <flux:sidebar.item icon="cog" :href="route('admin.walking-setting.edit')" :current="request()->routeIs('admin.walking-setting.*')" wire:navigate>
-                                ตั้งค่าการเดิน
-                            </flux:sidebar.item>
-                        @endif
                         @can('evidences.review')
                             <flux:sidebar.item icon="document-check" :href="route('admin.evidences')" :current="request()->routeIs('admin.evidences*')" wire:navigate>
                                 ตรวจหลักฐานจำนวนก้าว
@@ -168,7 +159,7 @@
         <nav aria-label="เมนูหลักบนมือถือ" class="health-tabs lg:hidden">
             @foreach ([
                 ['dashboard', 'house', 'หน้าหลัก', null, ['dashboard', 'coach.*']],
-                ['steps.walking', 'footprints', 'การเดิน', 'steps.submit', ['steps.*']],
+                ['steps.evidence', 'arrow-up-tray', 'ส่งหลักฐาน', 'steps.submit', ['steps.evidence*']],
                 ['activities.index', 'activity', 'กิจกรรม', 'activities.view', ['activities.*', 'challenges.*', 'rewards.*']],
                 ['leaderboard', 'trophy', 'อันดับ', 'leaderboard.view', ['leaderboard']],
                 ['profile.edit', 'user-round', 'โปรไฟล์', null, ['profile.*']],

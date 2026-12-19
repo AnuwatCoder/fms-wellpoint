@@ -4,10 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\PointWallet;
 use App\Models\StepRecord;
-use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\DashboardMetrics;
-use App\Services\WalkingFeature;
 use App\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
@@ -31,25 +29,27 @@ class DashboardTest extends TestCase
 
         $response = $this->get(route('dashboard'));
         $response->assertOk()
+            ->assertSee('เปลี่ยนโหมดสี')
+            ->assertSeeText([__('Light'), __('Dark'), __('System')])
             ->assertSee('สุขภาพของฉันวันนี้')
             ->assertSee('ยังไม่มีหลักฐานจำนวนก้าว');
     }
 
-    public function test_dashboard_shows_when_walking_is_disabled_by_an_admin(): void
+    public function test_members_submit_step_evidence_without_live_tracking(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $user = User::factory()->create()->assignRole(UserRole::Staff->value);
-        SystemSetting::factory()->create([
-            'group' => 'steps',
-            'key' => WalkingFeature::SETTING_KEY,
-            'value' => false,
-        ]);
 
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response
             ->assertOk()
-            ->assertSee('ปิดโดยผู้ดูแล');
+            ->assertSeeInOrder(['สุขภาพของฉันวันนี้', route('steps.evidence'), 'ส่งหลักฐานจำนวนก้าว', 'แนวโน้มจำนวนก้าว'])
+            ->assertSeeInOrder(['เมนูหลักบนมือถือ', route('steps.evidence'), 'ส่งหลักฐาน'])
+            ->assertDontSee(['เริ่มเดิน', 'นับก้าวสด', '/steps/walking']);
+
+        $this->get('/steps/walking')->assertNotFound();
+        $this->postJson('/steps/walking-sessions')->assertNotFound();
     }
 
     public function test_dashboard_escapes_the_authenticated_users_name(): void

@@ -1,140 +1,170 @@
 @use('App\Services\ActivityService')
 @use('App\Services\ChallengeService')
-<x-project-page :title="'จัดการ'.$sections[$section][0]" admin>
-    <nav class="flex flex-wrap gap-2" aria-label="เมนูผู้ดูแลระบบโครงการ">
-        @foreach($sections as $key=>[$label,$permission])
-            @can($permission)
-                <a href="{{ route('project.admin',$key) }}" @if($key===$section) aria-current="page" @endif class="project-link rounded-xl px-3 text-indigo-700 dark:text-indigo-300 aria-[current=page]:bg-indigo-700 aria-[current=page]:text-white">{{ $label }}</a>
-            @endcan
-        @endforeach
-    </nav>
+@php
+    $base = route('project.admin', $section);
+    $queue = route('project.admin', ['activities', 'tab' => 'reviews']);
+    $zone = config('wellpoint.display_timezone');
+    [$icon, $column, $shortcut, $shortcutIcon, $shortcutUrl] = match ($section) {
+        'activities' => ['clipboard-document-list', 'การส่ง / คะแนน', 'รอตรวจ', 'clock', $queue],
+        'challenges' => ['flag', 'เป้าหมาย / โบนัส', 'ฉบับร่าง', 'document-text', route('project.admin', [$section, 'filter' => 'draft'])],
+        'categories' => ['tag', 'กิจกรรมในหมวด', 'ปิดใช้งาน', 'eye-slash', route('project.admin', [$section, 'filter' => 'inactive'])],
+        'badges' => ['check-badge', 'ผู้ได้รับเหรียญ', 'ปิดใช้งาน', 'eye-slash', route('project.admin', [$section, 'filter' => 'inactive'])],
+    };
+    $metrics = [...ChallengeService::METRICS, 'completed_challenges' => 'ภารกิจที่สำเร็จ'];
+    $hasFilters = $search !== '' || $filter !== '' || ($section === 'activities' && !$reviews && $category);
+@endphp
 
-    @if($pickups)
-        <form class="project-card" method="post" action="{{ route('project.collect') }}">
-            @csrf
-            <h2>ยืนยันการส่งมอบรางวัล</h2>
-            <x-code-input />
-            <button class="project-button">ยืนยันว่ามอบของแล้ว</button>
-        </form>
-        <section class="project-card">
-            <h2>รายการแลกของสมาชิก</h2>
-            @forelse($pickups as $pickup)
-                <div class="border-t pt-3 dark:border-slate-700">
-                    <strong>{{ $pickup->reward->name }} · {{ $pickup->user->name }}</strong>
-                    <p>เลขที่ {{ strtoupper(substr($pickup->redemption_code,0,8)) }} · {{ $pickup->points_spent }} WellPoint · {{ $pickup->redeemed_at->setTimezone(config('wellpoint.display_timezone'))->format('d/m/Y H:i') }}
-                        · {{ ['approved'=>'รอรับ','collected'=>'รับแล้ว','pending'=>'รออนุมัติ','cancelled'=>'ยกเลิก','expired'=>'หมดอายุ'][$pickup->status] }}
-                    </p>
-                </div>
-            @empty
-                <p>ยังไม่มีรายการแลกรางวัล</p>
-            @endforelse
-            {{ $pickups->links() }}
-        </section>
-    @endif
-
-    @if($pending)
-        <h2 class="text-lg font-bold">รอตรวจสอบ · {{ $pending->total() }}</h2>
-        <div class="grid gap-3 md:grid-cols-2">
-            @foreach($pending as $row)
-                <article class="project-card">
-                    <h3>{{ $row->activity->name }}</h3>
-                    <p>{{ $row->user->name }} · {{ $row->submitted_at->setTimezone(config('wellpoint.display_timezone'))->format('d/m/Y H:i') }}</p>
-                    <p>{{ ActivityService::MODES[$row->submission_data['mode']] }} · {{ $row->submission_data['points'] }} คะแนน</p>
-                    @isset($row->submission_data['steps'])<p>{{ number_format($row->submission_data['steps']) }} ก้าว</p>@endisset
-                    @if($row->risk_level==='high')<strong class="text-rose-600">พบภาพซ้ำ กรุณาตรวจสอบก่อนอนุมัติ</strong>@endif
-                    @if($row->evidence_path)
-                        <a target="_blank" rel="noopener" class="project-link" href="{{ URL::temporarySignedRoute('activities.file', now()->addMinutes(10), ['submission'=>$row->id]) }}">เปิดดูภาพหลักฐาน</a>
-                    @endif
-                    @if($row->user_id===auth()->id())
-                        <p>รอผู้ดูแลคนอื่นตรวจสอบ</p>
-                    @else
-                        <form data-assistant-form class="grid gap-2" method="post" action="{{ route('project.review',$row) }}">
-                            @csrf
-                            <x-admin-assistant kind="submission" :item="$row" />
-                            <label>หมายเหตุ (จำเป็นเมื่อไม่อนุมัติ)<input name="note" maxlength="500"></label>
-                            <div class="flex flex-wrap gap-3">
-                                <button name="decision" value="approved" class="project-button">อนุมัติ</button>
-                                <button name="decision" value="rejected" class="project-link text-rose-600 dark:text-rose-300">ไม่อนุมัติ</button>
-                            </div>
-                        </form>
-                    @endif
-                </article>
-            @endforeach
+<x-project-page :title="'จัดการ'.$label" admin>
+    <x-slot:actions>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($section === 'activities')
+                <flux:button icon="tag" :href="route('project.admin', 'categories')" class="min-h-11">หมวดหมู่</flux:button>
+            @endif
+            <flux:button variant="primary" icon="plus" class="min-h-11" :href="route('project.admin', [$section, 'create' => 1, ...($category && !$reviews ? ['category' => $category] : [])])">
+                เพิ่ม{{ $label }}
+            </flux:button>
         </div>
-        {{ $pending->links() }}
-    @endif
+    </x-slot:actions>
 
-    <details class="project-card" id="editor" @if($item->exists || $errors->any() || $items->isEmpty()) open @endif>
-        <summary class="project-link">{{ $item->exists?'แก้ไข':'+ เพิ่ม' }}{{ $sections[$section][0] }}</summary>
-        <form data-assistant-form method="post" action="{{ route('project.save',[$section,$item->getKey()]) }}" class="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
-            @csrf
-            <label class="sm:col-span-2">ชื่อ<input name="name" required maxlength="120" value="{{ old('name',$item->name) }}"></label>
-            <label class="sm:col-span-2">รายละเอียด<textarea name="description" rows="2" maxlength="1000">{{ old('description',$item->description) }}</textarea></label>
-            @if($section==='activities')
-                @if($categories->isEmpty())
-                    <a href="{{ route('project.admin','categories') }}" class="project-link sm:col-span-2">กรุณาเพิ่มหมวดหมู่ก่อนสร้างกิจกรรม →</a>
-                @endif
-                <x-project-select label="หมวดหมู่" name="activity_category_id" :options="$categories->pluck('name','id')" :value="$item->activity_category_id" />
-                <x-project-select label="สถานะ" name="status" :options="['draft'=>'ฉบับร่าง','published'=>'เปิดใช้งาน','archived'=>'เก็บเข้าคลัง']" :value="$item->status" />
-                <x-project-select label="หลักฐาน" name="evidence_type" :options="ActivityService::MODES" :value="$item->evidence_type" />
-                <x-project-select label="การตรวจสอบ" name="approval_mode" :options="ActivityService::APPROVALS" :value="$item->approval_mode" />
-                <p class="sm:col-span-2">รูปภาพ การยืนยันโดยผู้ดูแล และกิจกรรมไม่จำกัดครั้งต้องตรวจทุกครั้ง</p>
-                <x-project-select label="ความถี่" name="frequency" :options="ActivityService::FREQUENCIES" :value="$item->frequency" />
-                <label>จำนวนก้าวขั้นต่ำ (เฉพาะแบบนับก้าว)<input type="number" name="minimum_steps" min="1" value="{{ old('minimum_steps',$item->configuration['minimum_steps']??null) }}"></label>
-                <label>คะแนนต่อครั้ง<input type="number" name="points" min="0" required value="{{ old('points',$item->points??0) }}"></label>
-                <label>คะแนนรวมสูงสุดต่อคน (เว้นว่างได้)<input type="number" min="1" name="maximum_points" value="{{ old('maximum_points',$item->maximum_points) }}"></label>
-            @elseif($section==='challenges')
-                <x-project-select label="สถานะ" name="status" :options="['draft'=>'ฉบับร่าง','published'=>'เปิดใช้งาน','completed'=>'สิ้นสุด','cancelled'=>'ยกเลิก']" :value="$item->status" />
-                <x-project-select label="ระยะเวลานับจากวันเริ่ม" name="period_type" :options="['daily'=>'1 วัน','weekly'=>'7 วัน','monthly'=>'1 เดือน','custom'=>'กำหนดวันสิ้นสุดเอง']" :value="$item->period_type" />
-                <x-project-select label="ขอบเขต" name="scope_type" :options="ChallengeService::SCOPES" :value="$item->scope_type" />
-                <x-project-select label="ตัวชี้วัด" name="metric" :options="ChallengeService::METRICS" :value="$item->metric" />
-                <label>เป้าหมาย<input name="target_value" type="number" min="1" required value="{{ old('target_value',$item->target_value) }}"></label>
-                <label>คะแนนโบนัสต่อสมาชิก<input name="bonus_points" type="number" min="0" required value="{{ old('bonus_points',$item->bonus_points??0) }}"></label>
-            @elseif($section==='badges')
-                <x-project-select label="เกณฑ์สะสมตลอดโครงการ" name="metric" :options="[...ChallengeService::METRICS,'completed_challenges'=>'ภารกิจที่สำเร็จ']" :value="$item->rule_configuration['metric']??null" />
-                <label>เป้าหมาย<input name="target" type="number" required min="1" value="{{ old('target',$item->rule_configuration['target']??null) }}"></label>
-            @elseif($section==='rewards')
-                <label>คะแนนที่ใช้แลก<input type="number" name="points_cost" min="1" required value="{{ old('points_cost',$item->points_cost) }}"></label>
-                <label>จำนวนคงเหลือ<input type="number" name="stock_quantity" min="0" required value="{{ $item->stock_quantity??0 }}"></label>
-                <input type="hidden" name="previous_stock" value="{{ $item->stock_quantity }}">
+    <x-project-summary :label="'สรุป'.$label.'และทางลัด'" :cards="[
+        ['ทั้งหมด', $total, $icon, $base, 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'],
+        [$statuses[$activeKey], $active, 'check-circle', route('project.admin', [$section, 'filter' => $activeKey]), 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'],
+        [$shortcut, $other, $shortcutIcon, $shortcutUrl, 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'],
+    ]" />
+
+    <section class="health-card p-0!" aria-label="{{ $reviews ? 'กิจกรรมรอตรวจ' : 'รายการ'.$label }}">
+        @if ($section === 'activities')
+            <nav class="flex gap-4 border-b border-slate-200 px-4 sm:gap-8 sm:px-6 dark:border-slate-800" aria-label="จัดการกิจกรรม">
+                @foreach ([[$base, 'รายการกิจกรรม', !$reviews], [$queue, 'รอตรวจ', $reviews]] as [$href, $title, $current])
+                    <a href="{{ $href }}" @if ($current) aria-current="page" @endif
+                        class="flex min-h-14 items-center gap-2 border-b-2 border-transparent text-sm font-semibold text-slate-500 hover:text-brand-700 aria-[current=page]:border-brand-600 aria-[current=page]:text-brand-700 sm:text-base dark:text-slate-400 dark:aria-[current=page]:text-brand-300">
+                        {{ $title }}
+                        @if ($href === $queue)
+                            <flux:badge color="amber" size="sm" rounded>{{ number_format($other) }}</flux:badge>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+        @endif
+
+        <form action="{{ $base }}" method="get" role="search" class="flex flex-wrap items-center gap-2 p-4 sm:px-6">
+            @if ($reviews)
+                <input type="hidden" name="tab" value="reviews">
             @endif
-            @if(in_array($section,['activities','challenges','rewards']))
-                @php
-                    [$start,$end]=$section==='rewards'?['available_from','available_until']:['starts_at','ends_at'];
-                @endphp
-                <label>วันเริ่มต้น (เวลาไทย)<input type="date" name="{{ $start }}" @required($section==='challenges') value="{{ old($start,$item->$start?->setTimezone(config('wellpoint.display_timezone'))->format('Y-m-d')) }}"></label>
-                <label>วันสิ้นสุด {{ $section==='challenges'?'(เฉพาะกำหนดเอง)':'' }}<input type="date" name="{{ $end }}" value="{{ old($end,$item->$end?->setTimezone(config('wellpoint.display_timezone'))->format('Y-m-d')) }}"></label>
-            @endif
-            @if(in_array($section,['categories','badges','rewards']))
-                <label class="flex! min-h-11 items-center gap-2!"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked(old('is_active',$item->is_active??true))> เปิดใช้งาน</label>
-            @endif
-            @if(in_array($section,['activities','challenges'],true))
-                <x-admin-assistant :kind="$section" />
-            @endif
-            <div class="flex gap-4 sm:col-span-2">
-                <button class="project-button">บันทึก</button>
-                @if($item->exists)<a href="{{ route('project.admin',$section) }}" class="project-link">ยกเลิก</a>@endif
+            <div class="min-w-0 basis-full md:flex-1">
+                <flux:input type="search" name="q" icon="magnifying-glass" :value="$search" maxlength="120"
+                    :placeholder="$reviews ? 'ค้นหาชื่อสมาชิกหรือกิจกรรม' : 'ค้นหาชื่อ'.$label" aria-label="คำค้นหา" />
             </div>
-        </form>
-    </details>
-
-    <section class="project-card">
-        <h2>{{ $sections[$section][0] }}ทั้งหมด · {{ $items->total() }}</h2>
-        @forelse($items as $record)
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t py-2 dark:border-slate-700">
-                <div class="min-w-0">
-                    <strong>{{ $record->name }}</strong>
-                    <p>{{ $record->status ? (['published'=>'เปิดใช้งาน','archived'=>'เก็บเข้าคลัง','draft'=>'ฉบับร่าง','completed'=>'สิ้นสุด','cancelled'=>'ยกเลิก'][$record->status]) : ($record->is_active?'เปิดใช้งาน':'ปิดใช้งาน') }}
-                    @if($section==='rewards') · เหลือ {{ $record->stock_quantity }} ชิ้น @endif</p>
-                    @if($section==='activities' && $record->evidence_type==='qr_code')
-                        <x-project-qr :code="\App\Services\ProjectQr::activity($record)" label="แสดง QR กิจกรรม" />
-                    @endif
+            @if ($section === 'activities' && !$reviews)
+                <div class="min-w-0 basis-full sm:basis-44">
+                    <flux:select name="category" aria-label="กรองตามหมวดหมู่">
+                        <flux:select.option value="">ทุกหมวดหมู่</flux:select.option>
+                        @foreach ($categories as $group)
+                            <flux:select.option :value="$group->id" :selected="$category === $group->id">{{ $group->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
                 </div>
-                <a class="project-link" href="{{ route('project.admin',[$section,'edit'=>$record->id]) }}#editor">แก้ไข</a>
+            @endif
+            <div class="min-w-0 flex-1 sm:flex-none sm:basis-44">
+                <flux:select name="filter" :aria-label="$reviews ? 'ระดับความเสี่ยง' : 'สถานะ'">
+                    <flux:select.option value="">{{ $reviews ? 'ทุกความเสี่ยง' : 'ทุกสถานะ' }}</flux:select.option>
+                    @foreach ($options as $key => $text)
+                        <flux:select.option :value="$key" :selected="$filter === $key">{{ $text }}</flux:select.option>
+                    @endforeach
+                </flux:select>
             </div>
-        @empty
-            <p>ยังไม่มีรายการ</p>
-        @endforelse
-        {{ $items->links() }}
+            <flux:button type="submit" variant="filled">ค้นหา</flux:button>
+        </form>
+        @if ($hasFilters)
+            <div class="flex items-center justify-between px-4 pb-2 text-sm sm:px-6">
+                <span>พบ {{ number_format($items->total()) }} รายการ</span>
+                <a href="{{ $reviews ? $queue : $base }}" class="project-link">ล้างตัวกรอง</a>
+            </div>
+        @endif
+
+        @if ($items->isEmpty())
+            <div class="grid justify-items-center gap-2 px-4 py-12 text-center">
+                <flux:icon.inbox class="size-10 text-slate-400" />
+                <h2 class="font-semibold">{{ $hasFilters ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : ($reviews ? 'ไม่มีรายการรอตรวจ' : 'ยังไม่มี'.$label) }}</h2>
+                @if (!$hasFilters && !$reviews)
+                    <a href="{{ route('project.admin', [$section, 'create' => 1]) }}" class="project-link">เพิ่ม{{ $label }}แรก</a>
+                @endif
+            </div>
+        @elseif ($reviews)
+            @include('project.activity-reviews')
+        @else
+            <div class="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_6rem] gap-3 bg-slate-50 px-6 py-3 text-sm font-medium text-slate-600 md:grid dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+                <span>ชื่อ{{ $label }}</span>
+                <span>{{ $column }}</span>
+                <span class="text-center">สถานะ</span>
+            </div>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                @foreach ($items as $record)
+                    @php
+                        $state = $record->status ?? ($record->is_active ? 'active' : 'inactive');
+                        $color = match ($state) {
+                            'active', 'published' => 'green', 'draft' => 'amber', 'cancelled' => 'red', default => 'zinc',
+                        };
+                    @endphp
+                    <article class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 last:rounded-b-3xl hover:bg-slate-50/70 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_6rem] md:px-6 dark:hover:bg-slate-800/60">
+                        <div class="min-w-0">
+                            <h2 class="font-semibold">{{ $record->name }}</h2>
+                            <div class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                                @if ($section === 'activities')
+                                    {{ $record->category?->name }}
+                                    @if (!$record->category?->is_active)
+                                        <span class="text-amber-700 dark:text-amber-300">· ปิดหมวดหมู่</span>
+                                    @endif
+                                    · {{ ActivityService::FREQUENCIES[$record->frequency] }}
+                                @elseif ($section === 'challenges')
+                                    {{ ChallengeService::SCOPES[$record->scope_type] }} · ผู้เข้าร่วม {{ number_format($record->participants_count) }} คน
+                                @elseif ($section === 'badges')
+                                    {{ $metrics[$record->rule_configuration['metric'] ?? ''] ?? 'ยังไม่กำหนดเกณฑ์' }} · {{ number_format($record->rule_configuration['target'] ?? 0) }}
+                                @elseif ($record->description)
+                                    <p class="line-clamp-2">{{ $record->description }}</p>
+                                @endif
+                                @if (in_array($section, ['activities', 'challenges'], true) && ($record->starts_at || $record->ends_at))
+                                    <p>{{ $record->starts_at?->setTimezone($zone)->format('d/m/Y') ?? 'ไม่จำกัด' }} – {{ $record->ends_at?->setTimezone($zone)->format('d/m/Y') ?? 'ไม่จำกัด' }}</p>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="col-start-2 row-start-1 justify-self-end md:col-start-3 md:justify-self-center">
+                            <flux:badge :color="$color" size="sm" rounded>{{ $statuses[$state] }}</flux:badge>
+                        </div>
+                        <div class="min-w-0 text-sm tabular-nums md:col-start-2 md:row-start-1">
+                            @switch($section)
+                                @case('categories')
+                                    <a class="project-link" href="{{ route('project.admin', ['activities', 'category' => $record->id]) }}">
+                                        {{ number_format($record->activities_count) }} กิจกรรม <flux:icon.arrow-right class="size-4" />
+                                    </a>
+                                    @break
+                                @case('activities')
+                                    <div>{{ ActivityService::MODES[$record->evidence_type] }}</div>
+                                    <strong class="text-brand-700 dark:text-brand-300">{{ number_format($record->points) }} คะแนน/ครั้ง</strong>
+                                    @if ($record->evidence_type === 'qr_code')
+                                        <x-project-qr :code="\App\Services\ProjectQr::activity($record)" label="แสดง QR กิจกรรม" />
+                                    @endif
+                                    @break
+                                @case('challenges')
+                                    <div>{{ $metrics[$record->metric] }} {{ number_format($record->target_value) }}</div>
+                                    <strong class="text-brand-700 dark:text-brand-300">โบนัส {{ number_format($record->bonus_points) }} คะแนน</strong>
+                                    @break
+                                @case('badges')
+                                    <span class="flex items-center gap-2 font-semibold text-brand-700 dark:text-brand-300">
+                                        <flux:icon.users class="size-4" /> <span class="md:sr-only">ได้รับแล้ว</span> {{ number_format($record->awards_count) }} คน
+                                    </span>
+                                    @break
+                            @endswitch
+                        </div>
+                        <div class="justify-self-end md:col-start-4 md:row-start-1">
+                            <flux:button icon="pencil-square" :aria-label="'แก้ไข '.$record->name" :href="route('project.admin', [$section, 'edit' => $record->id, ...$filters])">แก้ไข</flux:button>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+        @if ($items->hasPages())
+            <div class="border-t border-slate-200 p-4 dark:border-slate-800">{{ $items->links() }}</div>
+        @endif
     </section>
 </x-project-page>

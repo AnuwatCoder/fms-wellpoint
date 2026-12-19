@@ -20,8 +20,20 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
     public string $status = 'pending';
     public string $risk = '';
     public string $search = '';
+    /** @var array<int, int|string|null> */
+    public array $approvedSteps = [];
     /** @var array<int, string> */
     public array $reviewNotes = [];
+
+    public function rendering(): void
+    {
+        foreach ($this->evidences as $evidence) {
+            if ($evidence->status === StepEvidenceStatus::Pending && $evidence->user_id !== auth()->id()
+                && ! array_key_exists($evidence->id, $this->approvedSteps)) {
+                $this->approvedSteps[$evidence->id] = $evidence->confirmed_steps;
+            }
+        }
+    }
 
     public function updatedStatus(): void
     {
@@ -40,17 +52,23 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
 
     public function approve(int $evidenceId, ReviewStepEvidence $review): void
     {
-        $this->validate([
-            "reviewNotes.{$evidenceId}" => ['nullable', 'string', 'max:1000'],
-        ], [], ["reviewNotes.{$evidenceId}" => 'หมายเหตุ']);
         $evidence = StepEvidence::query()->findOrFail($evidenceId);
         Gate::authorize('review', $evidence);
         $reviewer = Auth::user();
         abort_unless($reviewer instanceof \App\Models\User, 401);
+        $field = "approvedSteps.{$evidenceId}";
+        $validated = $this->validate([
+            $field => ['required', 'integer', 'between:0,'.config('wellpoint.evidence.max_steps')],
+            "reviewNotes.{$evidenceId}" => ['nullable', 'string', 'max:1000'],
+        ], [
+            "{$field}.required" => 'กรุณากรอกจำนวนก้าวที่อนุมัติ',
+            "{$field}.integer" => 'จำนวนก้าวต้องเป็นจำนวนเต็ม',
+            "{$field}.between" => 'จำนวนก้าวต้องอยู่ระหว่าง :min ถึง :max ก้าว',
+        ], ["reviewNotes.{$evidenceId}" => 'หมายเหตุ']);
         $note = $this->reviewNotes[$evidenceId] ?? null;
 
-        $review->approve($reviewer, $evidence, filled($note) ? $note : null);
-        unset($this->reviewNotes[$evidenceId]);
+        $review->approve($reviewer, $evidence, filled($note) ? $note : null, (int) $validated['approvedSteps'][$evidenceId]);
+        unset($this->approvedSteps[$evidenceId], $this->reviewNotes[$evidenceId]);
         unset($this->evidences, $this->metrics);
         Flux::toast(variant: 'success', text: 'อนุมัติหลักฐานและคำนวณ WellPoint แล้ว');
     }
@@ -66,7 +84,7 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
         abort_unless($reviewer instanceof \App\Models\User, 401);
 
         $review->reject($reviewer, $evidence, $this->reviewNotes[$evidenceId]);
-        unset($this->reviewNotes[$evidenceId]);
+        unset($this->approvedSteps[$evidenceId], $this->reviewNotes[$evidenceId]);
         unset($this->evidences, $this->metrics);
         Flux::toast(variant: 'success', text: 'บันทึกผลไม่อนุมัติแล้ว');
     }
@@ -126,7 +144,7 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
             @endforeach
         </section>
 
-        <section class="health-card mt-5">
+        <section class="health-card mt-5" x-data="{ preview: null }">
             <div class="grid gap-3 md:grid-cols-3">
                 <flux:input wire:model.live.debounce.350ms="search" type="search" label="ค้นหาสมาชิก" placeholder="ชื่อ อีเมล หรือรหัสบุคลากร" />
                 <flux:select wire:model.live="status" label="สถานะ">
@@ -143,6 +161,8 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                 </flux:select>
             </div>
 
+            @error('review') <p role="alert" class="mt-3 text-sm text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+
             @if ($this->evidences->isEmpty())
                 <div class="mt-6 rounded-2xl border border-dashed border-slate-300 px-5 py-12 text-center dark:border-slate-700">
                     <flux:icon.shield-check class="mx-auto size-9 text-slate-400" />
@@ -155,10 +175,20 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                             <div class="grid grid-cols-1 sm:grid-cols-[minmax(9rem,34%)_minmax(0,1fr)]">
                                 @if ($evidence->file_path)
                                     @php($imageUrl = URL::temporarySignedRoute('steps.evidence.file', now()->addMinutes(10), ['evidence' => $evidence->id]))
-                                    <a href="{{ $imageUrl }}" target="_blank" class="group relative min-h-44 overflow-hidden bg-slate-100 dark:bg-slate-950">
-                                        <img src="{{ $imageUrl }}" alt="หลักฐานของ {{ $evidence->user->name }}" class="absolute inset-0 size-full object-contain pb-9" loading="lazy">
-                                        <span class="absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-1 text-xs text-white">เปิดภาพเต็ม</span>
-                                    </a>
+                                    <flux:modal.trigger name="evidence-preview">
+                                        <button
+                                            type="button"
+                                            aria-haspopup="dialog"
+                                            data-url="{{ $imageUrl }}"
+                                            data-member="{{ $evidence->user->name }}"
+                                            data-date="{{ $evidence->evidence_date->format('d/m/Y') }}"
+                                            x-on:click="preview = $el.dataset"
+                                            class="relative min-h-44 cursor-zoom-in overflow-hidden bg-slate-100 dark:bg-slate-950"
+                                        >
+                                            <img src="{{ $imageUrl }}" alt="หลักฐานของ {{ $evidence->user->name }}" class="absolute inset-0 size-full object-contain pb-9" loading="lazy">
+                                            <span class="absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-1 text-xs text-white">เปิดภาพเต็ม</span>
+                                        </button>
+                                    </flux:modal.trigger>
                                 @else
                                     <span class="p-2 text-xs text-slate-500">ลบภาพแล้ว</span>
                                 @endif
@@ -174,7 +204,7 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                                     </div>
 
                                     <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                                        <div><dt class="text-xs text-slate-500">ยืนยัน</dt><dd class="mt-1 font-bold tabular-nums">{{ number_format($evidence->confirmed_steps) }} ก้าว</dd></div>
+                                        <div><dt class="text-xs text-slate-500">{{ $evidence->status === StepEvidenceStatus::Approved ? 'อนุมัติแล้ว' : 'สมาชิกยืนยัน' }}</dt><dd class="mt-1 font-bold tabular-nums">{{ number_format($evidence->confirmed_steps) }} ก้าว</dd></div>
                                         <div><dt class="text-xs text-slate-500">OCR</dt><dd class="mt-1 font-semibold tabular-nums">{{ $evidence->ocr_steps === null ? '—' : number_format($evidence->ocr_steps).' ก้าว' }}</dd></div>
                                         <div><dt class="text-xs text-slate-500">วันที่</dt><dd class="mt-1">{{ $evidence->evidence_date->format('d/m/Y') }}</dd></div>
                                         <div><dt class="text-xs text-slate-500">วันที่จาก OCR</dt><dd class="mt-1">{{ $evidence->ocr_date?->format('d/m/Y') ?? '—' }}</dd></div>
@@ -188,11 +218,14 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                             @elseif ($evidence->status === StepEvidenceStatus::Pending)
                                 <div data-assistant-form class="border-t border-slate-200 p-4 dark:border-slate-800">
                                     <x-admin-assistant kind="steps" :item="$evidence" />
+                                    <div class="mt-3">
+                                        <flux:input wire:model="approvedSteps.{{ $evidence->id }}" type="number" min="0" :max="config('wellpoint.evidence.max_steps')" step="1" inputmode="numeric" label="จำนวนก้าวที่อนุมัติ" description="แก้ให้ตรงกับภาพก่อนกดอนุมัติ ระบบจะใช้ยอดนี้คำนวณคะแนน" required />
+                                    </div>
                                     <div data-review-note class="mt-3">
                                         <flux:textarea wire:model="reviewNotes.{{ $evidence->id }}" label="หมายเหตุ/เหตุผล" rows="2" placeholder="จำเป็นเมื่อไม่อนุมัติ" />
                                     </div>
                                     <div class="mt-3 grid grid-cols-2 gap-2">
-                                        <flux:button wire:click="approve({{ $evidence->id }})" wire:confirm="ยืนยันอนุมัติหลักฐานนี้?" variant="primary" class="justify-center">อนุมัติ</flux:button>
+                                        <flux:button wire:click="approve({{ $evidence->id }})" wire:confirm="ยืนยันอนุมัติและคำนวณคะแนนตามจำนวนก้าวที่กรอก?" variant="primary" class="justify-center">อนุมัติ</flux:button>
                                         <flux:button wire:click="reject({{ $evidence->id }})" wire:confirm="ยืนยันไม่อนุมัติหลักฐานนี้?" variant="danger" class="justify-center">ไม่อนุมัติ</flux:button>
                                     </div>
                                     @error("reviewNotes.{$evidence->id}") <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
@@ -210,5 +243,7 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
 
                 <div class="mt-6">{{ $this->evidences->links() }}</div>
             @endif
+
+            <x-evidence-preview />
         </section>
 </div>

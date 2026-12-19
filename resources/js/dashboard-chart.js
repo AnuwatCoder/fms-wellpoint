@@ -15,15 +15,17 @@ document.addEventListener('alpine:init', () => {
             init() {
                 const style = getComputedStyle(document.documentElement);
                 const color = name => style.getPropertyValue('--color-' + name).trim();
-                const dark = document.documentElement.classList.contains('dark');
-                const ink = dark ? '#94a3b8' : '#64748b';
-                const tick = { color: ink, font: { family: style.fontFamily, size: 11 }, maxRotation: 0 };
+                const tick = {
+                    color: () => this.$flux.dark ? '#94a3b8' : '#64748b',
+                    font: { family: style.fontFamily, size: 11 },
+                    maxRotation: 0,
+                };
                 chart = new Chart(this.$refs.canvas, {
                     type: 'bar',
                     data: {
                         datasets: [{
                             backgroundColor: ctx => color(ctx.dataIndex === ctx.chart.data.labels.length - 1
-                                ? (dark ? 'brand-300' : 'brand-700') : (dark ? 'brand-600' : 'brand-400')),
+                                ? (this.$flux.dark ? 'brand-300' : 'brand-700') : (this.$flux.dark ? 'brand-600' : 'brand-400')),
                             hoverBackgroundColor: color('brand-500'),
                             borderRadius: 5,
                             borderSkipped: false,
@@ -73,6 +75,7 @@ document.addEventListener('alpine:init', () => {
                     },
                 });
                 this.setDays(7);
+                this.$watch('$flux.dark', () => chart?.update('none'));
                 document.fonts.ready.then(() => chart?.update('none'));
             },
             setDays(days) {

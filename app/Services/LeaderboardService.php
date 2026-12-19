@@ -27,6 +27,7 @@ class LeaderboardService
                 'users.id',
                 'users.name',
                 'user_profiles.preferred_name',
+                'user_profiles.leaderboard_alias',
                 'user_profiles.show_real_name_on_leaderboard',
                 'departments.name as department_name',
                 'point_wallets.lifetime_earned_points',
@@ -35,7 +36,7 @@ class LeaderboardService
             ->map(function (object $row, int $index) use ($appKey): object {
                 $displayName = $row->show_real_name_on_leaderboard
                     ? ($row->preferred_name ?: $row->name)
-                    : 'สมาชิก '.Str::upper(substr(hash_hmac('sha256', (string) $row->id, $appKey), 0, 6));
+                    : ($row->leaderboard_alias ?? 'สมาชิก '.Str::upper(substr(hash_hmac('sha256', (string) $row->id, $appKey), 0, 6)));
 
                 return (object) [
                     'rank' => $index + 1,

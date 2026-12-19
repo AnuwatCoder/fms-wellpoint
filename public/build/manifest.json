@@ -1,6 +1,6 @@
 {
   "node_modules/jsqr/dist/jsQR.js": {
-    "file": "assets/jsQR-UUpYKncu.js",
+    "file": "assets/jsQR-VByAr6Zs.js",
     "name": "jsQR",
     "src": "node_modules/jsqr/dist/jsQR.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-BrI7DMLW.css",
+    "file": "assets/app-Coy46fpK.css",
     "name": "app",
     "names": [
       "app.css"
@@ -18,7 +18,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-DrvBZavL.js",
+    "file": "assets/app-DvhRhHIp.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

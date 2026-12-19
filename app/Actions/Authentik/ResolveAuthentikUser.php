@@ -58,6 +58,7 @@ class ResolveAuthentikUser
             if ($user === null) {
                 $user = User::query()->create([
                     'authentik_id' => $authentikId,
+                    'requires_health_profile' => true,
                     'name' => $name,
                     'email' => $email,
                     'password' => null,

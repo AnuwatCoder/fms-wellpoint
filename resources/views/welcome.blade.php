@@ -9,7 +9,7 @@
 
         <header class="sticky top-0 z-50 border-b border-white/60 bg-[#f3f7f6]/80 backdrop-blur-xl dark:border-white/5 dark:bg-slate-950/80">
             <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
-                <x-app-logo href="{{ route('home') }}" class="min-h-11 me-0 [&>div:last-child]:text-base [&>div:last-child]:font-bold" />
+                <x-app-logo href="{{ route('home') }}" class="min-h-11 min-w-0 me-0 [&>div:last-child]:text-base [&>div:last-child]:font-bold" />
 
                 <nav
                     aria-label="เมนูหลัก"
@@ -53,15 +53,18 @@
                     @endforeach
                 </nav>
 
-                @auth
-                    <a href="{{ route('dashboard') }}" wire:navigate class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
-                        <flux:icon.layout-grid class="size-4.5" /> หน้าหลัก
-                    </a>
-                @else
-                    <a href="{{ route('login') }}" wire:navigate class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 sm:px-4 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-900">
-                        <flux:icon.user-round class="size-4.5" /> เข้าสู่ระบบ
-                    </a>
-                @endauth
+                <div class="flex shrink-0 items-center gap-2">
+                    <x-appearance-menu />
+                    @auth
+                        <a href="{{ route('dashboard') }}" wire:navigate class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
+                            <flux:icon.layout-grid class="size-4.5" /> หน้าหลัก
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 sm:px-4 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-900">
+                            <flux:icon.user-round class="size-4.5" /> เข้าสู่ระบบ
+                        </a>
+                    @endauth
+                </div>
             </div>
         </header>
 
@@ -116,7 +119,7 @@
                 <div class="health-card grid overflow-hidden p-0! lg:grid-cols-[1fr_1.05fr] lg:items-center">
                     <ol class="divide-y divide-slate-100 px-5 sm:px-7 dark:divide-slate-800">
                         @foreach ([
-                            ['footprints', 'บันทึกก้าวเดิน', 'นับก้าวสดบนมือถือ หรือส่งภาพจำนวนก้าวจากแอปสุขภาพ', 'bg-brand-600'],
+                            ['arrow-up-tray', 'ส่งหลักฐานจำนวนก้าว', 'อัปโหลดภาพจากแอปสุขภาพที่เห็นวันที่และจำนวนก้าวชัดเจน', 'bg-brand-600'],
                             ['shield-check', 'ตรวจสอบจำนวนก้าว', 'ผู้ดูแลตรวจภาพและจำนวนก้าวตามเกณฑ์ของโครงการ', 'bg-sky-500'],
                             ['gift', 'รับ WellPoint', 'ดูคะแนนสะสม ติดตามเป้าหมาย และแลกรางวัล', 'bg-amber-500'],
                         ] as [$icon, $label, $body, $color])

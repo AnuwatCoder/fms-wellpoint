@@ -10,6 +10,8 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('อันดับ WellPoint')] class extends Component {
+    public const RANK_LIMIT = 10;
+
     public string $mode = 'individuals';
     public bool $optIn = false;
     public bool $showRealName = false;
@@ -47,8 +49,8 @@ new #[Title('อันดับ WellPoint')] class extends Component {
         $leaderboard = app(LeaderboardService::class);
 
         return $this->mode === 'departments'
-            ? $leaderboard->departments()
-            : $leaderboard->individuals();
+            ? $leaderboard->departments(limit: self::RANK_LIMIT)
+            : $leaderboard->individuals(limit: self::RANK_LIMIT);
     }
 }; ?>
 
@@ -56,7 +58,7 @@ new #[Title('อันดับ WellPoint')] class extends Component {
         <header>
             <p class="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300"><flux:icon.trophy class="size-5" />WellPoint</p>
             <h1 class="health-title mt-1">อันดับสุขภาพ</h1>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">แสดงเฉพาะสมาชิกที่เลือกเข้าร่วม และใช้คะแนนจากหลักฐานที่ผ่านการตรวจสอบแล้ว</p>
+            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">แสดง {{ $this::RANK_LIMIT }} อันดับแรก โดยนับเฉพาะคะแนนที่ผ่านการตรวจสอบของสมาชิกที่เลือกเข้าร่วม</p>
         </header>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -100,7 +102,10 @@ new #[Title('อันดับ WellPoint')] class extends Component {
                 <form wire:submit="savePrivacy" class="mt-5 space-y-4">
                     <flux:checkbox wire:model.live="optIn" label="เข้าร่วม Leaderboard" />
                     <flux:checkbox wire:model="showRealName" label="แสดงชื่อจริง" :disabled="! $optIn" />
-                    <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">หากไม่แสดงชื่อจริง ระบบจะใช้รหัสสมาชิกแบบไม่เปิดเผยตัวตน</p>
+                    <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                        หากไม่แสดงชื่อจริง ระบบจะใช้นามแฝง หรือรหัสสมาชิกหากยังไม่ได้ตั้งนามแฝง
+                        <flux:link :href="route('health-profile.edit')">แก้ไขนามแฝง</flux:link>
+                    </p>
                     <flux:button type="submit" variant="primary" class="min-h-11 w-full justify-center rounded-xl shadow-lg shadow-brand-600/15" wire:loading.attr="disabled">
                         <span wire:loading.remove wire:target="savePrivacy">บันทึกการตั้งค่า</span>
                         <span wire:loading wire:target="savePrivacy">กำลังบันทึก...</span>

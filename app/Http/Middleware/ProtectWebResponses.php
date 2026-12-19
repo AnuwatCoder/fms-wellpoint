@@ -33,7 +33,7 @@ final class ProtectWebResponses
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('Content-Security-Policy', "base-uri 'self'; frame-ancestors 'none'; object-src 'none'");
-        $response->headers->set('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), geolocation=(), microphone=()');
+        $response->headers->set('Permissions-Policy', 'accelerometer=(), gyroscope=(), geolocation=(), microphone=()');
         if ($actor || ! $request->isMethodSafe() || $response->headers->has('Set-Cookie') || str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }

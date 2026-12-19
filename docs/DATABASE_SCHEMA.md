@@ -15,7 +15,7 @@
 
 | Table | Purpose | Important constraints and indexes |
 |---|---|---|
-| `walking_sessions` | Foreground sensor session estimates | unique client UUID, nonnegative metrics, user/start and sync indexes |
+| `walking_sessions` | Historical estimates retained after live tracking was retired | unique client UUID, nonnegative metrics, user/start and sync indexes |
 | `step_evidences` | Private screenshot/camera evidence and OCR output | unique SHA-256, perceptual-hash index, confidence/risk checks, review-state indexes, soft delete |
 | `step_records` | One verified daily aggregate | unique user/activity date, verified steps cannot exceed total, date/ranking index |
 

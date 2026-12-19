@@ -6,7 +6,6 @@ use App\Models\ActivityCategory;
 use App\Models\ActivitySubmission;
 use App\Models\Badge;
 use App\Models\Challenge;
-use App\Models\ChallengeParticipant;
 use App\Models\HealthActivity;
 use App\Models\Reward;
 use App\Models\RewardRedemption;
@@ -16,6 +15,7 @@ use App\Services\ChallengeService;
 use App\Services\ProjectAudit;
 use App\Services\RewardService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +36,8 @@ class ProjectAdminController extends Controller
         'rewards' => ['รางวัล', 'rewards.manage', Reward::class],
     ];
 
+    private const CATALOGUE_FILTERS = ['q', 'filter', 'category', 'page'];
+
     private function resource(string $section): Model
     {
         abort_unless(isset(self::SECTIONS[$section]), 404);
@@ -50,12 +52,168 @@ class ProjectAdminController extends Controller
         $model = $this->resource($section);
         $edit = $request->integer('edit');
 
+        if ($model instanceof Reward) {
+            if ($edit || $request->boolean('create')) {
+                return view('project.reward-editor', [
+                    'item' => $edit ? Reward::query()->findOrFail($edit) : $model,
+                    'filters' => $request->only('q', 'status', 'page'),
+                ]);
+            }
+
+            return $this->rewards($request);
+        }
+
+        $statuses = match ($section) {
+            'activities' => ['draft' => 'ฉบับร่าง', 'published' => 'เผยแพร่', 'archived' => 'เก็บเข้าคลัง'],
+            'challenges' => ['draft' => 'ฉบับร่าง', 'published' => 'เผยแพร่', 'completed' => 'สิ้นสุด', 'cancelled' => 'ยกเลิก'],
+            default => ['active' => 'เปิดใช้งาน', 'inactive' => 'ปิดใช้งาน'],
+        };
+        $data = [
+            'section' => $section, 'label' => self::SECTIONS[$section][0], 'statuses' => $statuses,
+            'categories' => $model instanceof HealthActivity ? ActivityCategory::query()->orderBy('name')->get(['id', 'name', 'is_active']) : [],
+        ];
+
+        if ($edit || $request->boolean('create')) {
+            $item = $edit ? $model->newQuery()->findOrFail($edit) : $model;
+
+            return view('project.admin-editor', [
+                ...$data, 'item' => $item, 'filters' => $request->only(self::CATALOGUE_FILTERS),
+                'rulesLocked' => $item instanceof Challenge && $item->exists && $item->participants()->exists(),
+            ]);
+        }
+
+        $reviews = $model instanceof HealthActivity && ($request->query('tab') === 'reviews' || $request->has('reviews'));
+        $search = $this->searchTerm($request);
+        $options = $reviews ? ['high' => 'ความเสี่ยงสูง', 'medium' => 'ความเสี่ยงกลาง', 'low' => 'ความเสี่ยงต่ำ'] : $statuses;
+        $filter = $request->query('filter');
+        $filter = is_string($filter) && isset($options[$filter]) ? $filter : '';
+        $category = $request->integer('category');
+        $activeKey = isset($statuses['published']) ? 'published' : 'active';
+        $total = $model->newQuery()->count();
+        $active = $activeKey === 'active'
+            ? $model->newQuery()->where('is_active', true)->count()
+            : $model->newQuery()->where('status', 'published')->count();
+        $other = match ($section) {
+            'activities' => ActivitySubmission::query()->where('status', 'pending')->count(),
+            'challenges' => Challenge::query()->where('status', 'draft')->count(),
+            default => $total - $active,
+        };
+
+        $query = $reviews
+            ? $this->reviewQueue($search, $filter)
+            : $this->catalogue($model, $search, $filter, $category);
+
         return view('project.admin', [
-            'section' => $section, 'sections' => self::SECTIONS, 'item' => $edit ? $model->newQuery()->findOrFail($edit) : $model,
-            'items' => $model->newQuery()->latest('id')->paginate(12),
-            'categories' => $section === 'activities' ? ActivityCategory::query()->orderBy('name')->get() : [],
-            'pending' => $section === 'activities' ? ActivitySubmission::query()->with(['user', 'activity'])->where('status', 'pending')->oldest('id')->paginate(12, ['*'], 'reviews') : null,
-            'pickups' => $section === 'rewards' ? RewardRedemption::query()->with(['reward', 'user'])->latest('id')->paginate(12, ['*'], 'pickups') : null,
+            ...$data, 'reviews' => $reviews, 'search' => $search, 'options' => $options, 'filter' => $filter,
+            'category' => $category, 'total' => $total, 'activeKey' => $activeKey, 'active' => $active, 'other' => $other,
+            'items' => $query->paginate(12, ['*'], $reviews ? 'reviews' : 'page')->withQueryString(),
+            'filters' => $request->only(self::CATALOGUE_FILTERS),
+        ]);
+    }
+
+    /** @return Builder<ActivitySubmission> */
+    private function reviewQueue(string $search, string $risk): Builder
+    {
+        $query = ActivitySubmission::query()->where('status', 'pending')
+            ->with(['user:id,name', 'activity:id,name'])->oldest('id');
+
+        if ($risk !== '') {
+            $query->where('risk_level', $risk);
+        }
+        if ($search !== '') {
+            $query->where(fn ($query) => $query
+                ->whereHas('activity', fn ($activity) => $activity->whereLike('name', "%{$search}%"))
+                ->orWhereHas('user', fn ($user) => $user->whereLike('name', "%{$search}%")));
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<Model> */
+    private function catalogue(Model $model, string $search, string $filter, int $category): Builder
+    {
+        $query = $model->newQuery()->latest('id');
+        match (true) {
+            $model instanceof HealthActivity => $query->with('category:id,name,is_active')
+                ->when($category, fn ($query) => $query->where('activity_category_id', $category)),
+            $model instanceof ActivityCategory => $query->withCount('activities'),
+            $model instanceof Challenge => $query->withCount('participants'),
+            $model instanceof Badge => $query->withCount('awards'),
+            default => abort(404),
+        };
+
+        if ($filter !== '') {
+            if ($model instanceof ActivityCategory || $model instanceof Badge) {
+                $query->where('is_active', $filter === 'active');
+            } else {
+                $query->where('status', $filter);
+            }
+        }
+        if ($search !== '') {
+            $query->whereLike('name', "%{$search}%");
+        }
+
+        return $query;
+    }
+
+    private function searchTerm(Request $request): string
+    {
+        return is_string($request->query('q')) ? $request->string('q')->trim()->substr(0, 120)->toString() : '';
+    }
+
+    private function rewards(Request $request): View
+    {
+        $pickups = $request->query('tab') === 'pickups' || $request->has('pickups');
+        $search = $this->searchTerm($request);
+        $statuses = $pickups
+            ? ['approved' => 'รอรับของ', 'collected' => 'รับแล้ว', 'pending' => 'รออนุมัติ', 'cancelled' => 'ยกเลิก', 'expired' => 'หมดอายุ']
+            : ['available' => 'พร้อมแลก', 'empty' => 'ของหมด', 'inactive' => 'ปิดใช้งาน'];
+        $status = $request->query('status');
+        $status = is_string($status) && isset($statuses[$status]) ? $status : '';
+        $now = now();
+        $waiting = RewardRedemption::query()->where('status', 'approved')
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>=', $now));
+
+        if ($pickups) {
+            $items = match ($status) {
+                'approved' => clone $waiting,
+                'expired' => RewardRedemption::query()->where(fn ($query) => $query->where('status', 'expired')
+                    ->orWhere(fn ($query) => $query->where('status', 'approved')->where('expires_at', '<', $now))),
+                '' => RewardRedemption::query(),
+                default => RewardRedemption::query()->where('status', $status),
+            };
+            $items->with(['reward:id,name', 'user:id,name']);
+            if ($search !== '') {
+                $items->where(function ($query) use ($search): void {
+                    $query->whereHas('reward', fn ($reward) => $reward->whereLike('name', "%{$search}%"))
+                        ->orWhereHas('user', fn ($user) => $user->whereLike('name', "%{$search}%"));
+
+                    if (preg_match('/^#?([a-f0-9]{1,8})$/i', $search, $matches)) {
+                        $query->orWhereLike('redemption_code', $matches[1].'%');
+                    }
+                });
+            }
+        } else {
+            $items = Reward::query();
+            if ($search !== '') {
+                $items->whereLike('name', "%{$search}%");
+            }
+            match ($status) {
+                'available' => $items->where('is_active', true)->where('stock_quantity', '>', 0)
+                    ->where(fn ($query) => $query->whereNull('available_from')->orWhere('available_from', '<=', $now))
+                    ->where(fn ($query) => $query->whereNull('available_until')->orWhere('available_until', '>=', $now)),
+                'empty' => $items->where('stock_quantity', 0),
+                'inactive' => $items->where('is_active', false),
+                default => null,
+            };
+        }
+
+        return view('project.admin-rewards', [
+            'pickups' => $pickups, 'search' => $search, 'statuses' => $statuses, 'status' => $status,
+            'total' => Reward::query()->count(),
+            'empty' => Reward::query()->where('stock_quantity', 0)->count(),
+            'waiting' => $waiting->count(),
+            'items' => $items->latest('id')->paginate(12, ['*'], $pickups ? 'pickups' : 'page')->withQueryString(),
         ]);
     }
 
@@ -88,7 +246,9 @@ class ProjectAdminController extends Controller
             ProjectAudit::record($actor, $item, $section.($id ? '.updated' : '.created'), ['fields' => $changed]);
         }, 3);
 
-        return to_route('project.admin', $section)->with('success', 'บันทึกเรียบร้อยแล้ว');
+        $filters = $id ? $request->only($model instanceof Reward ? ['q', 'status', 'page'] : self::CATALOGUE_FILTERS) : [];
+
+        return to_route('project.admin', ['section' => $section, ...$filters])->with('success', 'บันทึกเรียบร้อยแล้ว');
     }
 
     /** @return array<string,mixed> */
@@ -115,6 +275,11 @@ class ProjectAdminController extends Controller
     /** @return array<string,mixed> */
     private function challenge(Request $request, Challenge $challenge): array
     {
+        $locked = $challenge->exists && $challenge->participants()->exists();
+        if ($locked && ! $request->hasAny(['period_type', 'scope_type', 'metric', 'target_value', 'bonus_points', 'starts_at', 'ends_at'])) {
+            return $request->validate(['status' => 'required|in:draft,published,cancelled,completed']);
+        }
+
         $data = $request->validate([
             'status' => 'required|in:draft,published,cancelled,completed',
             'period_type' => 'required|in:daily,weekly,monthly,custom',
@@ -137,7 +302,7 @@ class ProjectAdminController extends Controller
         }
         $data['starts_at'] = $start->utc();
         $data['ends_at'] = $end->endOfDay()->utc();
-        if ($challenge->exists && ChallengeParticipant::query()->where('challenge_id', $challenge->id)->exists()) {
+        if ($locked) {
             $challenge->fill($data);
             if ($challenge->isDirty(['period_type', 'scope_type', 'metric', 'target_value', 'bonus_points', 'starts_at', 'ends_at'])) {
                 throw ValidationException::withMessages(['challenge' => 'แก้กติกาไม่ได้เมื่อมีผู้เข้าร่วมแล้ว']);

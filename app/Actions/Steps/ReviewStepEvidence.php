@@ -16,19 +16,29 @@ class ReviewStepEvidence
 {
     public function __construct(private RecalculateDailyWellPoints $recalculateDailyWellPoints) {}
 
-    public function approve(User $reviewer, StepEvidence $evidence, ?string $note = null): StepEvidence
+    public function approve(User $reviewer, StepEvidence $evidence, ?string $note = null, ?int $approvedSteps = null): StepEvidence
     {
-        return DB::transaction(function () use ($reviewer, $evidence, $note): StepEvidence {
+        return DB::transaction(function () use ($reviewer, $evidence, $note, $approvedSteps): StepEvidence {
             $lockedEvidence = StepEvidence::query()->lockForUpdate()->findOrFail($evidence->id);
             abort_unless($reviewer->can('evidences.review') && $lockedEvidence->user_id !== $reviewer->id, 403);
 
-            if ($lockedEvidence->status === StepEvidenceStatus::Approved) {
+            $originalSteps = $lockedEvidence->confirmed_steps;
+            $approvedSteps ??= $originalSteps;
+
+            if ($lockedEvidence->status === StepEvidenceStatus::Approved && $approvedSteps === $originalSteps) {
                 return $lockedEvidence;
             }
 
             $this->ensurePending($lockedEvidence);
 
+            if ($approvedSteps < 0 || $approvedSteps > config('wellpoint.evidence.max_steps')) {
+                throw ValidationException::withMessages([
+                    "approvedSteps.{$lockedEvidence->id}" => 'จำนวนก้าวอยู่นอกช่วงที่กำหนด',
+                ]);
+            }
+
             $lockedEvidence->update([
+                'confirmed_steps' => $approvedSteps,
                 'status' => StepEvidenceStatus::Approved,
                 'reviewed_by' => $reviewer->id,
                 'review_note' => $note,
@@ -71,7 +81,7 @@ class ReviewStepEvidence
             ]);
 
             $this->recalculateDailyWellPoints->handle($stepRecord->refresh());
-            $this->writeAuditLog($reviewer, $lockedEvidence, StepEvidenceStatus::Approved, $note);
+            $this->writeAuditLog($reviewer, $lockedEvidence, StepEvidenceStatus::Approved, $note, $originalSteps);
 
             return $lockedEvidence->refresh();
         }, attempts: 3);
@@ -111,15 +121,23 @@ class ReviewStepEvidence
         }
     }
 
-    private function writeAuditLog(User $reviewer, StepEvidence $evidence, StepEvidenceStatus $status, ?string $note): void
+    private function writeAuditLog(User $reviewer, StepEvidence $evidence, StepEvidenceStatus $status, ?string $note, ?int $originalSteps = null): void
     {
+        $oldValues = ['status' => StepEvidenceStatus::Pending->value];
+        $newValues = ['status' => $status->value, 'has_note' => filled($note)];
+
+        if ($originalSteps !== null && $originalSteps !== $evidence->confirmed_steps) {
+            $oldValues['confirmed_steps'] = $originalSteps;
+            $newValues['confirmed_steps'] = $evidence->confirmed_steps;
+        }
+
         AuditLog::query()->create([
             'user_id' => $reviewer->id,
             'auditable_type' => $evidence->getMorphClass(),
             'auditable_id' => $evidence->id,
             'event' => 'step_evidence.'.$status->value,
-            'old_values' => ['status' => StepEvidenceStatus::Pending->value],
-            'new_values' => ['status' => $status->value, 'has_note' => filled($note)],
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
             'ip_address' => request()->ip(),
             'user_agent' => Str::limit((string) request()->userAgent(), 1000, ''),
             'request_id' => request()->attributes->get('wellpoint_request_id') ?? Str::uuid(),

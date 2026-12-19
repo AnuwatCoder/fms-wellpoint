@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Authentik\ResolveAuthentikUser;
+use App\Models\User;
+use App\UserRole;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use InvalidArgumentException;
 use Laravel\Socialite\Facades\Socialite;
 use LogicException;
 use SocialiteProviders\OpenIDConnect\Provider;
@@ -15,14 +18,62 @@ use Throwable;
 
 class AuthentikSessionController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('pages::auth.login');
+        return view($this->demoEnabled($request) ? 'pages::auth.demo-login' : 'pages::auth.login');
     }
 
-    public function redirect(): RedirectResponse
+    public function demo(Request $request): RedirectResponse
     {
-        return $this->provider()->redirect();
+        abort_unless($this->demoEnabled($request), 404);
+
+        [$email, $employeeNo, $role] = match ($request->post('account', 'staff')) {
+            'staff' => ['staff@demo.test', 'DEMO-STAFF', UserRole::Staff],
+            'super-admin' => ['super@demo.test', 'DEMO-SUPER', UserRole::SuperAdmin],
+            default => abort(404),
+        };
+
+        $user = User::query()
+            ->where('email', $email)
+            ->where('employee_no', $employeeNo)
+            ->whereNull('authentik_id')
+            ->where('status', 'active')
+            ->whereNotNull('approved_at')
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        if (! $user || ! $user->hasExactRoles($role->value) || $user->permissions()->exists()) {
+            return redirect()->route('login')->with([
+                'status' => 'บัญชีจำลองที่เลือกไม่พร้อมใช้งาน กรุณาตรวจสอบข้อมูลจาก DemoSeeder',
+                'status_variant' => 'error',
+            ]);
+        }
+
+        if ($role === UserRole::Staff && ! $user->requires_health_profile && ! $user->profile()->whereNotNull('leaderboard_alias')->exists()) {
+            $user->update(['requires_health_profile' => true]);
+        }
+
+        $request->session()->forget('authentik_id_token');
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->put('demo_user_id', $user->id);
+
+        return $this->afterLogin($user);
+    }
+
+    public function redirect(Request $request): RedirectResponse
+    {
+        if ($this->demoEnabled($request)) {
+            return redirect()->route('login');
+        }
+
+        try {
+            return $this->provider()->redirect();
+        } catch (InvalidArgumentException $exception) {
+            report($exception);
+
+            return $this->failedAuthenticationResponse();
+        }
     }
 
     public function callback(Request $request, ResolveAuthentikUser $resolveAuthentikUser): RedirectResponse
@@ -42,7 +93,7 @@ class AuthentikSessionController extends Controller
             $request->session()->regenerate();
             $request->session()->put('authentik_id_token', $idToken);
 
-            return redirect()->intended(route('dashboard', absolute: false));
+            return $this->afterLogin($user);
         } catch (DomainException) {
             return $this->failedAuthenticationResponse();
         } catch (Throwable $exception) {
@@ -84,6 +135,20 @@ class AuthentikSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
+    }
+
+    private function afterLogin(User $user): RedirectResponse
+    {
+        return $user->requires_health_profile
+            ? redirect()->route('health-profile.edit')
+            : redirect()->intended(route('dashboard', absolute: false));
+    }
+
+    private function demoEnabled(Request $request): bool
+    {
+        return app()->isLocal()
+            && config('wellpoint.demo_login') === true
+            && in_array($request->ip(), ['127.0.0.1', '::1'], true);
     }
 
     private function provider(): Provider

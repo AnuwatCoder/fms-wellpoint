@@ -44,7 +44,7 @@ class DemoSeederTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'verify@demo.test', 'email_verified_at' => null]);
         $this->assertDatabaseHas('users', ['email' => 'suspended@demo.test', 'status' => 'suspended']);
         $this->assertSame(30, $staff->stepRecords()->count());
-        $this->assertTrue($staff->walkingSessions()->exists());
+        $this->assertDatabaseCount('walking_sessions', 0);
         $this->assertTrue($staff->readNotifications()->exists());
         $this->assertTrue($staff->unreadNotifications()->exists());
         $this->assertCount(3, app(LeaderboardService::class)->departments());
@@ -73,7 +73,7 @@ class DemoSeederTest extends TestCase
             $this->assertSame($wallet->available_points, (int) $wallet->transactions()->sum('amount'));
         }
 
-        foreach (['dashboard', 'steps.walking', 'steps.evidence', 'activities.index', 'challenges.index', 'rewards.index', 'notices.index', 'leaderboard'] as $page) {
+        foreach (['dashboard', 'steps.evidence', 'activities.index', 'challenges.index', 'rewards.index', 'notices.index', 'leaderboard'] as $page) {
             $this->actingAs($staff)->get(route($page))->assertOk();
         }
         $this->actingAs($admin)->get(route('admin.evidences'))->assertOk();

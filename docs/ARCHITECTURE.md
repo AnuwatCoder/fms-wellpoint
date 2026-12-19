@@ -15,7 +15,6 @@ flowchart LR
     Services --> Queue[(Database Queue)]
     Services --> Private[Private Evidence Storage]
     Queue --> Notify[Notifications / Reports / OCR Jobs]
-    Browser -. Phase 3 .-> IndexedDB[(IndexedDB Pending Sessions)]
 ```
 
 ## Layers
@@ -33,7 +32,6 @@ flowchart LR
 
 ## Planned domain services
 
-- `StepCounterService`: validates and aggregates foreground walking sessions.
 - `StepEvidenceService`: private evidence storage, hashes, OCR result intake and review workflow.
 - `PointCalculationService`: resolves effective point rules for a Bangkok activity date.
 - `PointWalletService`: appends ledger transactions and updates wallets inside one database transaction.

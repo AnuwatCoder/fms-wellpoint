@@ -3,14 +3,12 @@
 namespace Database\Seeders\Demo;
 
 use App\Actions\Steps\ReviewStepEvidence;
-use App\Actions\Steps\StoreWalkingSession;
 use App\Actions\Steps\SubmitStepEvidence;
 use App\Models\StepEvidence;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 final class WalkingData
@@ -21,7 +19,6 @@ final class WalkingData
     public function __construct(
         private SubmitStepEvidence $submit,
         private ReviewStepEvidence $review,
-        private StoreWalkingSession $sessions,
     ) {}
 
     /** @param array<string, User> $users */
@@ -44,9 +41,6 @@ final class WalkingData
                         $steps = 10420;
                     }
                     $this->review->approve($admin, $this->evidence($user, $steps));
-                    if ($ago <= 2) {
-                        $this->walk($user, 1650 + $ago * 80);
-                    }
                 });
             }
         }
@@ -64,18 +58,6 @@ final class WalkingData
             // Simulate different image-review scores for the risk filters.
             $pending->update(['risk_level' => $risk, 'risk_score' => $risk === 'medium' ? 35 : 10]);
         }
-    }
-
-    private function walk(User $user, int $steps): void
-    {
-        $this->sessions->handle($user, [
-            'client_session_id' => (string) Str::uuid(), 'started_at' => now()->subMinutes(20)->toDateTimeString(),
-            'ended_at' => now()->toDateTimeString(), 'active_seconds' => 1200, 'estimated_steps' => $steps,
-            'sensor_summary' => [
-                'algorithm_version' => '1.0.0', 'sample_count' => 60000, 'detected_peaks' => $steps,
-                'permission_state' => 'granted', 'automatically_paused_count' => 0,
-            ],
-        ]);
     }
 
     private function evidence(User $user, int $steps, ?int $ocr = null): StepEvidence

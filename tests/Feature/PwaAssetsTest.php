@@ -43,7 +43,6 @@ class PwaAssetsTest extends TestCase
         $this->assertStringContainsString("request.mode === 'navigate'", $serviceWorker);
         $this->assertStringNotContainsString("'/dashboard'", $serviceWorker);
         $this->assertStringNotContainsString("'/steps/evidence'", $serviceWorker);
-        $this->assertStringNotContainsString("'/steps/walking'", $serviceWorker);
         $this->assertStringContainsString('private|no-store', $serviceWorker);
     }
 

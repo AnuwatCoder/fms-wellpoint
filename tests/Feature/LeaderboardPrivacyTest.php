@@ -10,6 +10,7 @@ use App\Services\LeaderboardService;
 use App\UserRole;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class LeaderboardPrivacyTest extends TestCase
@@ -55,6 +56,29 @@ class LeaderboardPrivacyTest extends TestCase
         $this->assertSame('หญิง', $individuals[1]->display_name);
         $this->assertSame(30, $departments->sole()->points);
         $this->assertSame(2, $departments->sole()->members);
+    }
+
+    public function test_leaderboard_shows_only_the_top_ten_individuals_and_departments(): void
+    {
+        $staff = User::factory()->create()->assignRole(UserRole::Staff->value);
+        foreach (range(1, 11) as $points) {
+            $label = sprintf('%02d', $points);
+            $department = Department::factory()->create(['name' => "หน่วยงาน $label"]);
+            $member = User::factory()->for($department)->create();
+            UserProfile::factory()->for($member)->create([
+                'preferred_name' => "ผู้เข้าร่วม $label",
+                'show_real_name_on_leaderboard' => true,
+            ]);
+            PointWallet::factory()->for($member)->create(['lifetime_earned_points' => $points]);
+        }
+
+        Livewire::actingAs($staff)->test('pages::leaderboard')
+            ->assertSeeHtmlInOrder(['#1', 'ผู้เข้าร่วม 11', '#10', 'ผู้เข้าร่วม 02'])
+            ->assertDontSee('ผู้เข้าร่วม 01')
+            ->call('setMode', 'departments')
+            ->assertDontSee('ผู้เข้าร่วม 11')
+            ->assertSeeHtmlInOrder(['#1', 'หน่วยงาน 11', '#10', 'หน่วยงาน 02'])
+            ->assertDontSee('หน่วยงาน 01');
     }
 
     public function test_staff_can_open_leaderboard_and_manage_privacy_controls(): void
