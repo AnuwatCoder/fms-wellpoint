@@ -58,6 +58,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     protected $attributes = ['status' => 'active'];
 
+    public function offlineKey(): string
+    {
+        return hash_hmac('sha256', 'wellpoint.offline.'.$this->id.'.'.$this->created_at?->getTimestamp(), (string) config('app.key'));
+    }
+
+    public function participationStatus(): string
+    {
+        if ($this->approved_at === null) {
+            return $this->status === 'active' ? 'pending' : 'rejected';
+        }
+
+        return $this->status === 'active' ? 'approved' : 'suspended';
+    }
+
     /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {

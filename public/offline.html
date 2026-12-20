@@ -2,26 +2,112 @@
 <html lang="th">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0f766e">
-    <title>ออฟไลน์ – FMS WellPoint</title>
+    <title>โหมดออฟไลน์ · FMS WellPoint</title>
+    <link rel="manifest" href="/manifest.webmanifest">
     <link rel="stylesheet" href="/fonts/anuphan/anuphan.css">
+    <script src="/offline-store.js" defer></script>
     <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #0f172a; background: #f0fdfa; font-family: 'Anuphan', system-ui, sans-serif; }
-        main { width: min(100%, 460px); border: 1px solid #99f6e4; border-radius: 28px; background: white; padding: 36px; text-align: center; box-shadow: 0 20px 60px rgba(15, 118, 110, .12); }
-        .icon { display: grid; place-items: center; width: 64px; height: 64px; margin: auto; border-radius: 20px; background: #0f766e; color: white; font-size: 30px; }
-        h1 { margin: 22px 0 10px; font-size: 26px; }
-        p { margin: 0; color: #475569; line-height: 1.7; }
-        button { margin-top: 24px; border: 0; border-radius: 12px; padding: 12px 18px; color: white; background: #0f766e; font: inherit; font-weight: 700; cursor: pointer; }
+        *{box-sizing:border-box}
+        :root{color-scheme:light;--bg:#f4f8f8;--card:#fff;--ink:#102f39;--muted:#526773;--brand:#096961;--tint:#dcf6ee;--line:#dae6e6;--warn:#9d4206}
+        body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Anuphan,system-ui,sans-serif}
+        main{max-width:800px;margin:auto;padding:20px 16px calc(48px + env(safe-area-inset-bottom))}
+        header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+        header strong{display:flex;align-items:center;gap:10px}
+        header img{border-radius:10px}
+        h1,h2,p{margin:0}h1{font-size:1.6rem;margin-top:20px}h2{font-size:1.1rem}
+        p,small{color:var(--muted);font-size:.91rem}
+        section,details,.panel{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:14px;overflow-wrap:anywhere}
+        summary{font-weight:700;cursor:pointer}
+        button,a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;font:inherit;font-weight:650;color:var(--brand);text-decoration:none;border:0;background:transparent}
+        button{padding:9px 16px;border-radius:24px;background:var(--tint)}
+        .primary{background:#0f766e;color:white}button:disabled{opacity:.5;cursor:wait}
+        #state{padding:6px 12px;border-radius:18px;font-weight:600;color:var(--brand);background:var(--tint);font-size:.88rem}
+        #message,.warn{color:var(--warn);margin-top:8px}
+        .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:16px}
+        .metric{background:var(--tint);padding:12px;border-radius:14px}
+        .metric strong{display:block;font-size:clamp(1.05rem,4vw,1.5rem);color:var(--brand)}
+        .entry{padding:14px 0;border-top:1px solid var(--line);margin-top:12px;white-space:pre-line}
+        .stack{display:grid;gap:12px;margin-top:14px}
+        label{display:grid;gap:6px;font-size:.95rem;font-weight:600;min-width:0}
+        label.check{display:flex;align-items:flex-start;gap:10px}
+        input:not([type=checkbox]),select{background:var(--bg);color:var(--ink);padding:10px;width:100%;min-width:0;min-height:46px;border-radius:12px;font:inherit;border:1px solid var(--line)}
+        input[type=checkbox]{width:19px;height:19px;accent-color:#0f766e;flex-shrink:0}
+        #preview{width:100%;max-height:280px;object-fit:contain;border-radius:12px}
+        .chart{display:flex;height:106px;gap:4px;align-items:end;margin-top:16px}
+        .chart span{background:#32b399;flex:1;border-radius:4px 4px 0 0;min-width:0}
+        .chart span.empty{background:var(--line)}
+        [hidden]{display:none!important}
+        @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1726;--card:#132235;--ink:#eef8fb;--muted:#bdcddd;--brand:#7ee3c7;--tint:#123837;--line:#314358;--warn:#fdba74}}
     </style>
 </head>
 <body>
 <main>
-    <div class="icon" aria-hidden="true">♥</div>
-    <h1>ยังเชื่อมต่ออินเทอร์เน็ตไม่ได้</h1>
-    <p>ตรวจสอบเครือข่ายแล้วลองอีกครั้ง การส่งหลักฐานและข้อมูลสุขภาพจะไม่ถูกบันทึกขณะออฟไลน์</p>
-    <button type="button" onclick="location.reload()">ลองเชื่อมต่ออีกครั้ง</button>
+    <header><strong><img src="/icons/icon-192.png" width="36" height="36" alt="">FMS WellPoint</strong><a href="/dashboard">กลับหน้าหลัก</a></header>
+    <div class="row"><h1>โหมดออฟไลน์</h1><span id="state" role="status">กำลังตรวจสอบ</span></div>
+    <p id="message" role="alert"></p>
+    <section id="setup">
+        <h2>ใช้บนอุปกรณ์ส่วนตัวเท่านั้น</h2>
+        <p>เปิดใช้งานครั้งแรกขณะออนไลน์ ระบบจะเก็บข้อมูลสุขภาพ คะแนน และรูปที่รอส่งไว้ในเบราว์เซอร์นี้ คนที่ใช้เบราว์เซอร์เดียวกันอาจเปิดดูข้อมูลได้</p>
+        <p>รูปจะถูกลบจากคิวเมื่อส่งสำเร็จ ข้อมูลในเครื่องรวมถึงรูปที่ยังไม่ได้ส่งจะถูกล้างเมื่อออกจากระบบ เปลี่ยนบัญชี ปิดโหมด หรือเปิดใช้งานหลังจากไม่ได้ซิงก์นาน 7 วัน</p>
+        <div class="stack">
+            <label class="check"><input type="checkbox" id="trusted">ฉันใช้เครื่องส่วนตัวและยินยอมให้เก็บข้อมูลในเครื่องนี้</label>
+            <button class="primary" id="enable" disabled>เปิดใช้งานและดาวน์โหลดข้อมูล</button>
+            <a href="/login" id="login" hidden>เข้าสู่ระบบอีกครั้ง</a>
+        </div>
+    </section>
+    <div id="content" hidden>
+        <div class="row"><small id="updated"></small><button id="refresh">ซิงก์ตอนนี้</button></div>
+        <p id="download" role="status"></p>
+        <section>
+            <h2>ภาพรวม ณ วันที่ซิงก์</h2>
+            <div class="metrics" id="metrics"></div>
+            <div class="chart" id="chart"></div>
+            <div class="row"><small id="first"></small><small>ก้าวที่ยืนยันแล้ว 30 วัน</small><small id="last"></small></div>
+            <p id="trend"></p>
+        </section>
+        <details id="capture">
+            <summary>บันทึกหลักฐานจำนวนก้าว</summary>
+            <form id="evidence" class="stack">
+                <p>ครอปรูปให้เห็นเฉพาะวันที่และจำนวนก้าวก่อนเลือกไฟล์ ระบบจะส่งรูปที่เลือกทั้งหมดเมื่อออนไลน์</p>
+                <label>รูป JPG, PNG หรือ WebP ไม่เกิน 5 MB<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+                <img id="preview" hidden alt="ตัวอย่างภาพที่จะส่ง">
+                <div class="row"><button type="button" id="ocr">อ่านภาพบนเครื่อง</button><small id="ocrStatus" role="status"></small></div>
+                <label>แอปหรืออุปกรณ์<select name="provider" required></select></label>
+                <label>วันที่กิจกรรม<input name="evidenceDate" type="date" required></label>
+                <label>จำนวนก้าวที่ยืนยัน<input name="confirmedSteps" type="number" min="0" required inputmode="numeric"></label>
+                <p id="formError" role="alert" class="warn"></p>
+                <button class="primary" id="save">ยืนยันและเก็บไว้ในคิวส่ง</button>
+            </form>
+        </details>
+        <section>
+            <h2 id="queueTitle">หลักฐานรอส่ง</h2>
+            <p>เมื่อกลับมาออนไลน์ ให้เปิดแอปเพื่อซิงก์อัตโนมัติ การส่งสำเร็จยังต้องรอผู้ดูแลตรวจสอบ</p>
+            <div id="queue"></div>
+        </section>
+        <details id="pointsPanel"><summary>ประวัติคะแนนล่าสุด</summary><div id="points"></div></details>
+        <details><summary>ภารกิจของฉัน</summary><div id="challenges"></div></details>
+        <details><summary>เหรียญความสำเร็จ</summary><div id="badges"></div></details>
+        <details><summary>ข่าวประชาสัมพันธ์</summary><div id="news"></div></details>
+        <p style="margin:14px 0">แสดงสูงสุด 15 รายการล่าสุดต่อหมวด การแลกรางวัล งานผู้ดูแล และการเข้าสู่ระบบต้องใช้อินเทอร์เน็ต</p>
+    </div>
+    <div class="row">
+        <a href="/dashboard" id="reconnect">ลองเชื่อมต่ออีกครั้ง</a>
+        <button class="warn" id="disable" hidden>ล้างข้อมูลในเครื่องและปิดโหมด</button>
+    </div>
+    <noscript>กรุณาเปิด JavaScript เพื่อใช้โหมดออฟไลน์</noscript>
 </main>
+<script type="module">
+    try {
+        const manifest = await (await fetch('/build/manifest.json')).json();
+        const file = manifest['resources/js/offline.js'].file;
+        if (!/^assets\/[\w.-]+\.js$/.test(file)) throw new Error();
+        await import('/build/' + file);
+    } catch {
+        document.getElementById('state').textContent = 'ยังไม่พร้อมใช้งาน';
+        document.getElementById('message').textContent = 'เชื่อมต่ออินเทอร์เน็ตแล้วเปิดแอปใหม่เพื่อดาวน์โหลดโหมดออฟไลน์';
+    }
+</script>
 </body>
 </html>

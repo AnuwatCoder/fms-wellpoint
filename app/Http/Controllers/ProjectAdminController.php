@@ -106,7 +106,7 @@ class ProjectAdminController extends Controller
         return view('project.admin', [
             ...$data, 'reviews' => $reviews, 'search' => $search, 'options' => $options, 'filter' => $filter,
             'category' => $category, 'total' => $total, 'activeKey' => $activeKey, 'active' => $active, 'other' => $other,
-            'items' => $query->paginate(12, ['*'], $reviews ? 'reviews' : 'page')->withQueryString(),
+            'items' => $query->paginate(pageName: $reviews ? 'reviews' : 'page')->withQueryString(),
             'filters' => $request->only(self::CATALOGUE_FILTERS),
         ]);
     }
@@ -213,7 +213,7 @@ class ProjectAdminController extends Controller
             'total' => Reward::query()->count(),
             'empty' => Reward::query()->where('stock_quantity', 0)->count(),
             'waiting' => $waiting->count(),
-            'items' => $items->latest('id')->paginate(12, ['*'], $pickups ? 'pickups' : 'page')->withQueryString(),
+            'items' => $items->latest('id')->paginate(pageName: $pickups ? 'pickups' : 'page')->withQueryString(),
         ]);
     }
 

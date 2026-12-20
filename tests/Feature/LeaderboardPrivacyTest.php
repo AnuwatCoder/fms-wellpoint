@@ -23,14 +23,15 @@ class LeaderboardPrivacyTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_leaderboard_excludes_opted_out_members_and_masks_names_by_default(): void
+    public function test_leaderboard_excludes_opted_out_members_and_uses_only_aliases_even_for_legacy_profiles(): void
     {
         $department = Department::factory()->create(['name' => 'งานบริหาร']);
         $masked = User::factory()->create(['name' => 'ชื่อที่ต้องปกปิด', 'department_id' => $department->id]);
         UserProfile::factory()->create([
             'user_id' => $masked->id,
             'leaderboard_opt_in' => true,
-            'show_real_name_on_leaderboard' => false,
+            'preferred_name' => null,
+            'show_real_name_on_leaderboard' => true,
         ]);
         PointWallet::factory()->create(['user_id' => $masked->id, 'lifetime_earned_points' => 20]);
 
@@ -38,6 +39,7 @@ class LeaderboardPrivacyTest extends TestCase
         UserProfile::factory()->create([
             'user_id' => $visible->id,
             'preferred_name' => 'หญิง',
+            'leaderboard_alias' => 'ดาวเหนือ',
             'leaderboard_opt_in' => true,
             'show_real_name_on_leaderboard' => true,
         ]);
@@ -53,9 +55,39 @@ class LeaderboardPrivacyTest extends TestCase
 
         $this->assertCount(2, $individuals);
         $this->assertStringStartsWith('สมาชิก ', $individuals[0]->display_name);
-        $this->assertSame('หญิง', $individuals[1]->display_name);
+        $this->assertSame('ดาวเหนือ', $individuals[1]->display_name);
         $this->assertSame(30, $departments->sole()->points);
         $this->assertSame(2, $departments->sole()->members);
+
+        $viewer = User::factory()->create()->assignRole(UserRole::Staff->value);
+        $this->actingAs($viewer)->get(route('leaderboard'))->assertOk()
+            ->assertSee('ดาวเหนือ')
+            ->assertDontSee(['ชื่อที่ต้องปกปิด', 'สมหญิง ใจดี', 'หญิง', 'งานบริหาร', 'ไม่ระบุหน่วยงาน', 'แสดงชื่อจริง']);
+    }
+
+    public function test_departments_are_ranked_by_combined_points_without_listing_individuals(): void
+    {
+        $viewer = User::factory()->create()->assignRole(UserRole::Staff->value);
+        $office = Department::factory()->create(['name' => 'งานบริหาร']);
+        $finance = Department::factory()->create(['name' => 'งานการเงิน']);
+        $deleted = Department::factory()->create(['name' => 'หน่วยงานที่ลบแล้ว']);
+        $deleted->delete();
+
+        foreach ([
+            [$office, 'ดาวเหนือ', 650],
+            [$office, 'ดาวใต้', 550],
+            [$finance, 'ดวงจันทร์', 950],
+            [$deleted, 'พระอาทิตย์', 2000],
+        ] as [$department, $alias, $points]) {
+            $member = User::factory()->for($department)->create();
+            UserProfile::factory()->for($member)->create(['leaderboard_alias' => $alias]);
+            PointWallet::factory()->for($member)->create(['lifetime_earned_points' => $points]);
+        }
+
+        Livewire::actingAs($viewer)->test('pages::leaderboard')
+            ->call('setMode', 'departments')
+            ->assertSeeHtmlInOrder(['#1', 'งานบริหาร', 'ผู้เข้าร่วม 2 คน', '1,200', '#2', 'งานการเงิน', 'ผู้เข้าร่วม 1 คน', '950'])
+            ->assertDontSee(['ดาวเหนือ', 'ดาวใต้', 'ดวงจันทร์', 'หน่วยงานที่ลบแล้ว']);
     }
 
     public function test_leaderboard_shows_only_the_top_ten_individuals_and_departments(): void
@@ -66,8 +98,7 @@ class LeaderboardPrivacyTest extends TestCase
             $department = Department::factory()->create(['name' => "หน่วยงาน $label"]);
             $member = User::factory()->for($department)->create();
             UserProfile::factory()->for($member)->create([
-                'preferred_name' => "ผู้เข้าร่วม $label",
-                'show_real_name_on_leaderboard' => true,
+                'leaderboard_alias' => "ผู้เข้าร่วม $label",
             ]);
             PointWallet::factory()->for($member)->create(['lifetime_earned_points' => $points]);
         }
@@ -85,11 +116,28 @@ class LeaderboardPrivacyTest extends TestCase
     {
         $staff = User::factory()->create();
         $staff->assignRole(UserRole::Staff->value);
-        UserProfile::factory()->create(['user_id' => $staff->id]);
+        UserProfile::factory()->for($staff)->create([
+            'leaderboard_alias' => 'นักเดินยามเช้า',
+            'show_real_name_on_leaderboard' => true,
+        ]);
+        PointWallet::factory()->for($staff)->create(['lifetime_earned_points' => 100]);
 
         $this->actingAs($staff)
             ->get(route('leaderboard'))
             ->assertOk()
             ->assertSee('การตั้งค่าความเป็นส่วนตัว');
+
+        Livewire::actingAs($staff)->test('pages::leaderboard')
+            ->assertSee('นักเดินยามเช้า')
+            ->set('optIn', false)->call('savePrivacy')
+            ->assertDontSee('นักเดินยามเช้า')
+            ->set('optIn', true)->call('savePrivacy')
+            ->assertSee('นักเดินยามเช้า');
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id' => $staff->id,
+            'leaderboard_opt_in' => true,
+            'show_real_name_on_leaderboard' => false,
+        ]);
     }
 }

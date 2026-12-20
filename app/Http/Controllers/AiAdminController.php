@@ -21,8 +21,9 @@ final class AiAdminController extends Controller
             'withinBudget' => $summary['requests'] < config('ai.daily_requests')
                 && config('ai.daily_tokens') >= $summary['tokens'] + $ai->probeBudget(),
             'summary' => $summary,
-            'recent' => DB::table('ai_usage_logs')->latest('id')->limit(10)
-                ->get(['feature', 'status', 'duration_ms', 'http_status', 'reported_tokens', 'created_at']),
+            'logs' => DB::table('ai_usage_logs')->latest('id')
+                ->paginate(columns: ['feature', 'status', 'duration_ms', 'http_status', 'reported_tokens', 'created_at'])
+                ->fragment('usage-history'),
         ]);
     }
 

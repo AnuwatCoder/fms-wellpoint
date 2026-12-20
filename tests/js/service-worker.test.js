@@ -6,10 +6,13 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
 const origin = 'https://app.example';
 
-function worker(fetch) {
+function worker(fetch, offline = {}) {
     const handlers = {};
     const saved = [];
-    const cache = { put: async request => saved.push(request.url) };
+    const cache = {
+        put: async request => saved.push(request.url || request),
+        addAll: async requests => saved.push(...requests.map(request => request.url || request)),
+    };
     const caches = {
         open: async () => cache,
         match: async key => key === '/offline.html' ? new Response('offline') : undefined,
@@ -18,9 +21,23 @@ function worker(fetch) {
         addEventListener: (name, handler) => { handlers[name] = handler; },
         location: { origin },
     };
-    runInNewContext(source, { self, caches, fetch, URL });
+    class LocalRequest extends Request {
+        constructor(path, options) { super(new URL(path, origin), options); }
+    }
+    runInNewContext(source, {
+        self, caches, fetch, URL, Request: LocalRequest,
+        importScripts(path) {
+            assert.equal(path, '/offline-store.js');
+            self.WellPointOffline = offline;
+        },
+    });
     return {
         saved,
+        dispatch(name, data = {}) {
+            let pending;
+            handlers[name]({ ...data, waitUntil: promise => { pending = promise; } });
+            return pending;
+        },
         request(path, mode = 'cors', method = 'GET') {
             let result;
             const request = { url: new URL(path, origin).href, mode, method };
@@ -44,10 +61,43 @@ test('navigation uses the network and falls back to the static offline page', as
 
 test('private paths, third-party assets and writes bypass the service worker cache', () => {
     const sw = worker(() => assert.fail('unexpected fetch'));
-    for (const path of ['/steps/evidence/1/file', '/settings/profile', '/livewire/update', 'https://third.example/build/app.js']) {
+    for (const path of ['/pwa/snapshot', '/pwa/evidence', '/steps/evidence/1/file', '/settings/profile', '/livewire/update', 'https://third.example/build/app.js']) {
         assert.equal(sw.request(path), undefined);
     }
     assert.equal(sw.request('/build/app.js', 'cors', 'POST'), undefined);
+});
+
+test('installation caches the offline entry and its shared code without member responses', async () => {
+    const sw = worker(async path => {
+        assert.equal(path, '/build/manifest.json');
+        return Response.json({
+            'resources/js/offline.js': { file: 'assets/offline.js', imports: ['shared'] },
+            shared: { file: 'assets/ocr.js' },
+            'resources/js/app.js': { file: 'assets/app.js' },
+        });
+    });
+    await sw.dispatch('install');
+    for (const path of ['/offline.html', '/offline-store.js', '/build/assets/offline.js', '/build/assets/ocr.js']) {
+        assert.ok(sw.saved.includes(origin + path));
+    }
+    assert.ok(!sw.saved.includes(origin + '/build/assets/app.js'));
+    assert.ok(!sw.saved.some(path => path.includes('/pwa/')));
+});
+
+test('only evidence sync events trigger uploads and only local logout clears the offline database', async () => {
+    const events = [];
+    const sw = worker(() => assert.fail('unexpected fetch'), {
+        tag: 'wellpoint-evidence',
+        sync: async () => { events.push('sync'); },
+        clear: async () => { events.push('clear'); },
+    });
+    await sw.dispatch('sync', { tag: 'other' });
+    await sw.dispatch('fetch', { request: { method: 'POST', url: 'https://other.example/logout' } });
+    assert.deepEqual(events, []);
+    await sw.dispatch('sync', { tag: 'wellpoint-evidence' });
+    await sw.dispatch('fetch', { request: { method: 'POST', url: origin + '/logout' } });
+    assert.deepEqual(events, ['sync', 'clear']);
+    assert.deepEqual(sw.saved, []);
 });
 
 test('only successful public assets without redirects are cached', async () => {

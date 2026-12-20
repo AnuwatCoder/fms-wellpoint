@@ -11,9 +11,9 @@
                 <a href="{{ route('notices.index') }}" class="project-link shrink-0 rounded-full bg-white px-3 dark:bg-slate-900" aria-label="แจ้งเตือน"><flux:icon.bell class="size-5" /></a>
             @endunless
         </header>
-        @unless($admin)
+        @if(!$admin && request()->routeIs('activities.*', 'challenges.*', 'rewards.*', 'notices.*'))
             @include('project.links')
-        @endunless
+        @endif
         @if(session('success'))
             <p role="status" class="rounded-2xl bg-brand-100 p-4 text-brand-900">{{ session('success') }}</p>
         @endif

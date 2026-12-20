@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Authentik\ResolveAuthentikUser;
 use App\Models\User;
+use App\Services\ProjectSettings;
 use App\UserRole;
 use DomainException;
 use Illuminate\Contracts\View\View;
@@ -89,6 +90,15 @@ class AuthentikSessionController extends Controller
 
             $user = $resolveAuthentikUser->handle($identity);
 
+            if ($user->approved_at === null) {
+                $request->session()->forget('authentik_id_token');
+
+                return redirect()->route('login')->with([
+                    'status' => 'ได้รับคำขอเข้าร่วมแล้ว กรุณารอผู้ดูแลระบบอนุมัติ แล้วเข้าสู่ระบบอีกครั้ง',
+                    'status_variant' => 'warning',
+                ]);
+            }
+
             Auth::guard('web')->login($user);
             $request->session()->regenerate();
             $request->session()->put('authentik_id_token', $idToken);
@@ -153,6 +163,9 @@ class AuthentikSessionController extends Controller
 
     private function provider(): Provider
     {
+        foreach (ProjectSettings::timeouts() as $key => $seconds) {
+            config(["services.oidc_authentik.{$key}" => $seconds]);
+        }
         $provider = Socialite::driver('oidc_authentik');
 
         if (! $provider instanceof Provider) {

@@ -14,15 +14,12 @@ new #[Title('อันดับ WellPoint')] class extends Component {
 
     public string $mode = 'individuals';
     public bool $optIn = false;
-    public bool $showRealName = false;
 
     public function mount(): void
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
-        $profile = $user->profile()->first();
-        $this->optIn = $profile?->leaderboard_opt_in ?? false;
-        $this->showRealName = $profile?->show_real_name_on_leaderboard ?? false;
+        $this->optIn = $user->profile()->value('leaderboard_opt_in') ?? false;
     }
 
     public function setMode(string $mode): void
@@ -36,8 +33,7 @@ new #[Title('อันดับ WellPoint')] class extends Component {
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
-        $leaderboard->updatePrivacy($user, $this->optIn, $this->showRealName);
-        $this->showRealName = $this->optIn && $this->showRealName;
+        $leaderboard->updatePrivacy($user, $this->optIn);
         unset($this->rows);
         Flux::toast(variant: 'success', text: 'บันทึกการตั้งค่าอันดับแล้ว');
     }
@@ -58,7 +54,13 @@ new #[Title('อันดับ WellPoint')] class extends Component {
         <header>
             <p class="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300"><flux:icon.trophy class="size-5" />WellPoint</p>
             <h1 class="health-title mt-1">อันดับสุขภาพ</h1>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">แสดง {{ $this::RANK_LIMIT }} อันดับแรก โดยนับเฉพาะคะแนนที่ผ่านการตรวจสอบของสมาชิกที่เลือกเข้าร่วม</p>
+            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                @if ($mode === 'departments')
+                    {{ $this::RANK_LIMIT }} หน่วยงานที่มีคะแนนสะสมรวมสูงสุด นับเฉพาะสมาชิกที่เลือกเข้าร่วมในแต่ละหน่วยงาน
+                @else
+                    {{ $this::RANK_LIMIT }} อันดับแรกตามคะแนนสะสมของสมาชิกที่เลือกเข้าร่วม แสดงเฉพาะนามแฝง
+                @endif
+            </p>
         </header>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -82,11 +84,13 @@ new #[Title('อันดับ WellPoint')] class extends Component {
                                 <div @class(['flex size-10 shrink-0 items-center justify-center rounded-full font-bold tabular-nums', 'bg-amber-400 text-amber-950 shadow-sm shadow-amber-500/25' => $row->rank === 1, 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => $row->rank !== 1])>#{{ $row->rank }}</div>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate font-semibold">{{ $mode === 'departments' ? $row->name : $row->display_name }}</p>
-                                    <p class="truncate text-sm text-slate-500 dark:text-slate-400">{{ $mode === 'departments' ? number_format($row->members).' สมาชิกที่เข้าร่วม' : ($row->department_name ?: 'ไม่ระบุหน่วยงาน') }}</p>
+                                    @if ($mode === 'departments')
+                                        <p class="truncate text-sm text-slate-500 dark:text-slate-400">ผู้เข้าร่วม {{ number_format($row->members) }} คน</p>
+                                    @endif
                                 </div>
                                 <div class="text-right">
                                     <p class="text-lg font-bold tabular-nums text-brand-700 dark:text-brand-300">{{ number_format($row->points) }}</p>
-                                    <p class="text-xs text-slate-500">WellPoint</p>
+                                    <p class="text-xs text-slate-500">{{ $mode === 'departments' ? 'WellPoint รวม' : 'WellPoint' }}</p>
                                 </div>
                             </li>
                         @endforeach
@@ -97,13 +101,12 @@ new #[Title('อันดับ WellPoint')] class extends Component {
             <aside class="health-card h-fit lg:sticky lg:top-24">
                 <div class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-950 dark:text-brand-300 dark:ring-brand-900"><flux:icon.shield-check class="size-6" /></div>
                 <h2 class="mt-4 text-lg font-bold">การตั้งค่าความเป็นส่วนตัว</h2>
-                <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">คุณออกจากอันดับได้ทุกเมื่อ โดยคะแนนและข้อมูลสุขภาพยังคงเป็นส่วนตัว</p>
+                <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">เมื่อเข้าร่วม ระบบจะแสดงนามแฝงและคะแนนของคุณ และนำคะแนนไปรวมกับหน่วยงานที่คุณสังกัด คุณออกจากอันดับได้ทุกเมื่อ</p>
 
                 <form wire:submit="savePrivacy" class="mt-5 space-y-4">
-                    <flux:checkbox wire:model.live="optIn" label="เข้าร่วม Leaderboard" />
-                    <flux:checkbox wire:model="showRealName" label="แสดงชื่อจริง" :disabled="! $optIn" />
+                    <flux:checkbox wire:model="optIn" label="เข้าร่วมการจัดอันดับ" />
                     <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">
-                        หากไม่แสดงชื่อจริง ระบบจะใช้นามแฝง หรือรหัสสมาชิกหากยังไม่ได้ตั้งนามแฝง
+                        หากยังไม่ได้ตั้งนามแฝง ระบบจะสร้างนามแฝงให้โดยอัตโนมัติ
                         <flux:link :href="route('health-profile.edit')">แก้ไขนามแฝง</flux:link>
                     </p>
                     <flux:button type="submit" variant="primary" class="min-h-11 w-full justify-center rounded-xl shadow-lg shadow-brand-600/15" wire:loading.attr="disabled">

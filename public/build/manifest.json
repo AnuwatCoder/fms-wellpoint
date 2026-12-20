@@ -1,15 +1,19 @@
 {
+  "_local-ocr-BhVBj3Dn.js": {
+    "file": "assets/local-ocr-BhVBj3Dn.js",
+    "name": "local-ocr"
+  },
   "node_modules/jsqr/dist/jsQR.js": {
-    "file": "assets/jsQR-VByAr6Zs.js",
+    "file": "assets/jsQR-BTENlQwQ.js",
     "name": "jsQR",
     "src": "node_modules/jsqr/dist/jsQR.js",
     "isDynamicEntry": true,
     "imports": [
-      "resources/js/app.js"
+      "_local-ocr-BhVBj3Dn.js"
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-Coy46fpK.css",
+    "file": "assets/app-Bj35XJ-0.css",
     "name": "app",
     "names": [
       "app.css"
@@ -18,12 +22,24 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-DvhRhHIp.js",
+    "file": "assets/app-C8206zd5.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
+    "imports": [
+      "_local-ocr-BhVBj3Dn.js"
+    ],
     "dynamicImports": [
       "node_modules/jsqr/dist/jsQR.js"
+    ]
+  },
+  "resources/js/offline.js": {
+    "file": "assets/offline-DiAKSLPB.js",
+    "name": "offline",
+    "src": "resources/js/offline.js",
+    "isEntry": true,
+    "imports": [
+      "_local-ocr-BhVBj3Dn.js"
     ]
   },
   "resources/js/passkeys.js": {

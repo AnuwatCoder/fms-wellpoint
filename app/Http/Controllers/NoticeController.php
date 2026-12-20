@@ -14,7 +14,7 @@ use Illuminate\View\View;
 
 class NoticeController extends Controller
 {
-    public const OPTIONS = ['in_app' => 'กล่องแจ้งเตือนในแอป', 'push' => 'Web Push บนอุปกรณ์ที่ลงทะเบียน', 'activities' => 'ผลตรวจหลักฐานกิจกรรม', 'achievements' => 'ภารกิจและเหรียญ', 'rewards' => 'การแลกและรับรางวัล'];
+    public const OPTIONS = ['in_app' => 'กล่องแจ้งเตือนในแอป', 'push' => 'Web Push บนอุปกรณ์ที่ลงทะเบียน', 'activities' => 'ผลตรวจหลักฐานกิจกรรม', 'achievements' => 'ภารกิจและเหรียญ', 'rewards' => 'การแลกและรับรางวัล', 'announcements' => 'ข่าวสารโครงการ', 'support' => 'การตอบคำร้อง'];
 
     public function index(Request $request): View
     {
@@ -22,7 +22,7 @@ class NoticeController extends Controller
         abort_unless($user instanceof User, 401);
 
         return view('project.notifications', [
-            'messages' => $user->notifications()->paginate(20), 'options' => self::OPTIONS,
+            'messages' => $user->notifications()->latest('id')->paginate(), 'options' => self::OPTIONS,
             'preferences' => $user->profile()->first()->notification_preferences ?? [],
             'devices' => PushSubscription::query()->where('user_id', $user->id)->count(),
             'publicKey' => config('wellpoint.vapid.privateKey') ? config('wellpoint.vapid.publicKey') : null,

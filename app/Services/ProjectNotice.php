@@ -11,8 +11,13 @@ final class ProjectNotice
 {
     public function send(int $userId, string $topic, string $message): void
     {
-        $user = User::query()->findOrFail($userId);
-        $prefs = $user->profile()->first()->notification_preferences ?? [];
+        $this->sendTo(User::query()->findOrFail($userId), $topic, $message);
+    }
+
+    public function sendTo(User $user, string $topic, string $message): void
+    {
+        $userId = $user->id;
+        $prefs = $user->profile->notification_preferences ?? [];
         if (! ($prefs[$topic] ?? true)) {
             return;
         }

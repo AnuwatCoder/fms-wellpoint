@@ -29,7 +29,7 @@
         @endforelse
     </div>
     {{ $rewards->links() }}
-    <section class="project-card">
+    <section class="project-card scroll-mt-20" id="reward-history">
         <h2>ประวัติการแลก</h2>
         @forelse($redemptions as $entry)
             <div class="border-t border-slate-200 pt-4 dark:border-slate-700">

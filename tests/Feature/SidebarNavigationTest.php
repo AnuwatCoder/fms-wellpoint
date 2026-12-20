@@ -31,11 +31,12 @@ class SidebarNavigationTest extends TestCase
     {
         $user = User::factory()->create()->assignRole('admin');
 
-        foreach ([route('admin.evidences'), route('project.admin', 'categories')] as $url) {
+        foreach ([route('admin.participants.index'), route('admin.evidences'), route('project.admin', 'categories')] as $url) {
             $response = $this->actingAs($user)->get($url)->assertOk();
             $response->assertDontSee(['ตั้งค่าการเดิน', '/admin/walking-setting']);
             $response->assertSeeInOrder([
                 'เมนูผู้ใช้ทั่วไป', 'ภารกิจและเหรียญ', 'เมนูผู้ดูแลระบบ',
+                route('admin.participants.index'), 'จัดการผู้เข้าร่วม',
                 route('admin.evidences'), route('project.admin', 'categories'),
                 route('project.admin', 'activities'), route('project.admin', 'challenges'),
                 route('project.admin', 'badges'), route('project.admin', 'rewards'), 'บัญชีของฉัน',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Steps\EvidenceInput;
 use App\Actions\Steps\SubmitStepEvidence;
 use App\Models\StepEvidence;
 use App\Models\User;
@@ -8,7 +9,6 @@ use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -35,35 +35,13 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
     /** @return array<string, list<mixed>> */
     protected function rules(): array
     {
-        return [
-            'photo' => [
-                'required',
-                'file',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'mimetypes:image/jpeg,image/png,image/webp',
-                'extensions:jpg,jpeg,png,webp',
-                'max:'.config('wellpoint.evidence.max_size_kilobytes'),
-                'dimensions:min_width=320,min_height=320,max_width=5000,max_height=5000',
-            ],
-            'provider' => ['required', 'string', Rule::in(array_keys(config('wellpoint.evidence.providers')))],
-            'evidenceDate' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.CarbonImmutable::now((string) config('wellpoint.display_timezone'))->toDateString()],
-            'confirmedSteps' => ['required', 'integer', 'min:0', 'max:'.config('wellpoint.evidence.max_steps')],
-            'ocrSteps' => ['nullable', 'integer', 'min:0', 'max:'.config('wellpoint.evidence.max_steps')],
-            'ocrDate' => ['nullable', 'date_format:Y-m-d'],
-            'ocrConfidence' => ['nullable', 'numeric', 'between:0,1'],
-        ];
+        return EvidenceInput::rules();
     }
 
     /** @return array<string, string> */
     protected function validationAttributes(): array
     {
-        return [
-            'photo' => 'รูปหลักฐาน',
-            'provider' => 'แอปหรืออุปกรณ์',
-            'evidenceDate' => 'วันที่กิจกรรม',
-            'confirmedSteps' => 'จำนวนก้าวที่ยืนยัน',
-        ];
+        return EvidenceInput::attributes();
     }
 
     public function submit(SubmitStepEvidence $submitStepEvidence): void
@@ -73,14 +51,7 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
 
-        $submitStepEvidence->handle($user, $this->photo, [
-            'provider' => $validated['provider'],
-            'evidence_date' => $validated['evidenceDate'],
-            'confirmed_steps' => (int) $validated['confirmedSteps'],
-            'ocr_steps' => isset($validated['ocrSteps']) ? (int) $validated['ocrSteps'] : null,
-            'ocr_date' => $validated['ocrDate'] ?? null,
-            'ocr_confidence' => isset($validated['ocrConfidence']) ? (float) $validated['ocrConfidence'] : null,
-        ]);
+        $submitStepEvidence->handle($user, $this->photo, EvidenceInput::normalize($validated));
 
         $this->reset(['photo', 'confirmedSteps', 'ocrSteps', 'ocrDate', 'ocrConfidence']);
         $this->evidenceDate = CarbonImmutable::now((string) config('wellpoint.display_timezone'))->toDateString();
@@ -99,7 +70,8 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
         return StepEvidence::query()
             ->whereBelongsTo($user)
             ->latest('created_at')
-            ->paginate(8);
+            ->latest('id')
+            ->paginate();
     }
 }; ?>
 
@@ -151,8 +123,10 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                     <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div class="h-full rounded-full bg-brand-500 transition-all" x-bind:style="`width: ${ready ? 100 : Math.max(uploadProgress, ocrProgress)}%`"></div>
                     </div>
-                    <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">เมื่อเลือกใช้ภาพ ระบบจะอัปโหลดไปยังโครงการและอ่าน OCR บนอุปกรณ์ การส่งให้ AI ต้องได้รับความยินยอมแยกต่างหาก</p>
+                    <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">เมื่อออนไลน์ ระบบจะอัปโหลดภาพและอ่าน OCR บนอุปกรณ์ หากออฟไลน์ รูปจะอยู่ในคิวหลังยืนยันบนเครื่องที่เปิดโหมดออฟไลน์แล้ว การส่งให้ AI ต้องได้รับความยินยอมแยกต่างหาก</p>
                 </div>
+                <p x-show="saved" x-text="saved" x-cloak role="status" class="mt-4 text-sm font-bold text-brand-700 dark:text-brand-300"></p>
+                <a class="project-link" href="/offline.html#evidence">ตั้งค่าออฟไลน์และดูหลักฐานรอส่ง</a>
 
                 <p x-show="error" x-text="error" x-cloak role="alert" class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"></p>
                 @if (app(\App\Services\Ai\SmartOcr::class)->enabled())
@@ -229,6 +203,8 @@ new #[Title('ส่งหลักฐานจำนวนก้าว')] class 
                         </article>
                     @endforeach
                 </div>
+            @endif
+            @if ($this->evidences->hasPages())
                 <div class="mt-5">{{ $this->evidences->links() }}</div>
             @endif
         </section>

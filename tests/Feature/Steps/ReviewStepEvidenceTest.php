@@ -63,6 +63,26 @@ class ReviewStepEvidenceTest extends TestCase
         $this->assertSame([2, 3], PointTransaction::query()->pluck('amount')->sort()->values()->all());
     }
 
+    public function test_review_queue_returns_to_the_previous_page_after_the_last_pending_item_is_reviewed(): void
+    {
+        $reviewer = User::factory()->create()->assignRole(UserRole::Admin->value);
+        $member = User::factory()->create();
+        StepEvidence::factory()->for($member)->count(15)->create(['file_path' => '']);
+        $last = StepEvidence::factory()->for($member)->create(['file_path' => '', 'confirmed_steps' => 12345]);
+
+        Livewire::actingAs($reviewer)->test('pages::admin.evidences')
+            ->assertDontSeeHtml('wire:key="review-'.$last->id.'"')
+            ->call('nextPage')
+            ->assertSeeHtml('wire:key="review-'.$last->id.'"')
+            ->set("reviewNotes.{$last->id}", 'ภาพไม่ชัด')
+            ->call('reject', $last->id)
+            ->assertHasNoErrors()
+            ->assertSet('paginators.page', 1)
+            ->assertDontSeeHtml('wire:key="review-'.$last->id.'"')
+            ->assertDontSeeHtml('wire:click="nextPage')
+            ->assertDontSee('ไม่พบหลักฐานตามตัวกรอง');
+    }
+
     public function test_review_page_offers_an_in_page_preview_only_for_available_images(): void
     {
         $reviewer = User::factory()->create();

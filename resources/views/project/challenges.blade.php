@@ -45,24 +45,25 @@
         @endforelse
     </div>
     {{ $challenges->links() }}
-    <section class="project-card">
-        <h2>เหรียญของฉัน · {{ $earned->count() }}</h2>
-        @forelse($earned as $award)
-            <div class="flex items-center gap-3">
-                <div class="rounded-2xl bg-amber-100 p-3 text-amber-700"><flux:icon.trophy /></div>
-                <div><strong>{{ $award->badge->name }}</strong><p>ได้รับเมื่อ {{ $award->awarded_at->setTimezone(config('wellpoint.display_timezone'))->format('d/m/Y') }}</p></div>
-            </div>
-        @empty
+    <section class="project-card scroll-mt-20" id="badges">
+        <h2>เหรียญของฉัน · {{ number_format($earnedCount) }}</h2>
+        @if ($earnedCount === 0)
             <p>เหรียญจะปรากฏที่นี่เมื่อคุณทำได้ตามเป้าหมาย</p>
-        @endforelse
+        @endif
         @foreach($badges as $badge)
-            @unless($earned->has($badge->id))
+            @if ($badge->awarded_at)
+                <div class="flex items-center gap-3">
+                    <div class="rounded-2xl bg-amber-100 p-3 text-amber-700"><flux:icon.trophy /></div>
+                    <div><strong>{{ $badge->name }}</strong><p>ได้รับเมื่อ {{ $badge->awarded_at->setTimezone(config('wellpoint.display_timezone'))->format('d/m/Y') }}</p></div>
+                </div>
+            @else
                 <div class="border-t border-slate-200 pt-3 dark:border-slate-700">
                     <strong>{{ $badge->name }}</strong>
                     @if($badge->description)<p>{{ $badge->description }}</p>@endif
                     <p>{{ ChallengeService::METRICS[$badge->rule_configuration['metric']] ?? 'ภารกิจที่สำเร็จ' }} · {{ number_format($badge->rule_configuration['target']) }}</p>
                 </div>
-            @endunless
+            @endif
         @endforeach
+        {{ $badges->links() }}
     </section>
 </x-project-page>

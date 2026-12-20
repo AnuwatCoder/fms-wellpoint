@@ -25,8 +25,20 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
     /** @var array<int, string> */
     public array $reviewNotes = [];
 
+    public function mount(): void
+    {
+        $risk = request()->query('risk');
+        $this->risk = is_string($risk) && RiskLevel::tryFrom($risk) ? $risk : '';
+        $this->search = is_string(request()->query('search')) ? request()->string('search')->substr(0, 255)->toString() : '';
+    }
+
     public function rendering(): void
     {
+        if ($this->evidences->currentPage() > $this->evidences->lastPage()) {
+            $this->setPage($this->evidences->lastPage());
+            unset($this->evidences);
+        }
+
         foreach ($this->evidences as $evidence) {
             if ($evidence->status === StepEvidenceStatus::Pending && $evidence->user_id !== auth()->id()
                 && ! array_key_exists($evidence->id, $this->approvedSteps)) {
@@ -113,7 +125,8 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
             })
             ->orderByRaw("CASE risk_level WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
             ->oldest('created_at')
-            ->paginate(12);
+            ->oldest('id')
+            ->paginate();
     }
 }; ?>
 
@@ -240,7 +253,8 @@ new #[Title('ตรวจสอบหลักฐาน')] class extends Compone
                         </article>
                     @endforeach
                 </div>
-
+            @endif
+            @if ($this->evidences->hasPages())
                 <div class="mt-6">{{ $this->evidences->links() }}</div>
             @endif
 

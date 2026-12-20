@@ -90,9 +90,9 @@
         </dl>
     </section>
 
-    <section class="project-card">
-        <h2>การใช้งาน 10 ครั้งล่าสุด</h2>
-        @forelse ($recent as $log)
+    <section class="project-card scroll-mt-20" id="usage-history">
+        <h2>ประวัติการใช้งาน AI</h2>
+        @forelse ($logs as $log)
             @php($result = new AiResult($log->status, httpStatus: $log->http_status))
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-sm dark:border-slate-700">
                 <div>
@@ -124,5 +124,6 @@
         @empty
             <p class="py-4 text-center">ยังไม่มีประวัติการใช้งาน AI</p>
         @endforelse
+        {{ $logs->links() }}
     </section>
 </x-project-page>

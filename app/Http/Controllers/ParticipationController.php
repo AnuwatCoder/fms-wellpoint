@@ -14,6 +14,7 @@ use App\Models\UserBadge;
 use App\Services\ActivityService;
 use App\Services\ChallengeService;
 use App\Services\RewardService;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -31,8 +32,9 @@ class ParticipationController extends Controller
         return view('project.activities', [
             'activities' => ActivityService::openActivities()->with('category')
                 ->when($request->integer('focus'), fn ($q, $id) => $q->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$id]))
-                ->latest('id')->paginate(12)->appends($request->only('focus')),
-            'history' => ActivitySubmission::query()->with('activity')->where('user_id', $user->id)->latest('id')->paginate(10, ['*'], 'history'),
+                ->latest('id')->paginate()->withQueryString(),
+            'history' => ActivitySubmission::query()->with('activity')->where('user_id', $user->id)->latest('id')
+                ->paginate(pageName: 'history')->withQueryString()->fragment('activity-history'),
             'steps' => (int) $user->stepRecords()->whereDate('activity_date', now(config('wellpoint.display_timezone'))->toDateString())->value('verified_steps'),
         ]);
     }
@@ -68,18 +70,30 @@ class ParticipationController extends Controller
     public function challenges(Request $request): View
     {
         $userId = $request->user()->id;
-        $participants = ChallengeParticipant::query()->where('user_id', $userId)->get()->keyBy('challenge_id');
+        $entries = ChallengeParticipant::query()->where('user_id', $userId);
+        $challenges = Challenge::query()->where(function ($query) use ($entries): void {
+            $query->where(fn ($query) => $query->where('status', 'published')->where('ends_at', '>=', now()))
+                ->orWhereIn('id', (clone $entries)->select('challenge_id'));
+        })->when($request->integer('focus'), fn ($query, $id) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$id]))
+            ->orderByDesc('starts_at')->orderBy('id')->paginate()->withQueryString();
+
+        $participants = $entries->whereIn('challenge_id', $challenges->pluck('id'))->get()->keyBy('challenge_id');
+        $badges = Badge::query()
+            ->leftJoin('user_badges', fn (JoinClause $join) => $join
+                ->on('user_badges.badge_id', '=', 'badges.id')->where('user_badges.user_id', $userId))
+            ->where(fn ($query) => $query->where('badges.is_active', true)->orWhereNotNull('user_badges.id'))
+            ->withCasts(['awarded_at' => 'immutable_datetime'])
+            ->orderByRaw('CASE WHEN user_badges.id IS NULL THEN 1 ELSE 0 END')
+            ->latest('user_badges.awarded_at')->orderBy('badges.id')
+            ->paginate(columns: ['badges.*', 'user_badges.awarded_at'], pageName: 'badges')
+            ->withQueryString()->fragment('badges');
 
         return view('project.challenges', [
-            'challenges' => Challenge::query()->where(function ($q) use ($participants) {
-                $q->where(fn ($q) => $q->where('status', 'published')->where('ends_at', '>=', now()))
-                    ->orWhereIn('id', $participants->keys());
-            })->when($request->integer('focus'), fn ($q, $id) => $q->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$id]))
-                ->orderByDesc('starts_at')->paginate(12)->appends($request->only('focus')),
+            'challenges' => $challenges,
             'participants' => $participants,
             'progress' => ChallengeProgress::query()->whereIn('challenge_participant_id', $participants->pluck('id'))->get()->keyBy('challenge_participant_id'),
-            'badges' => Badge::query()->where('is_active', true)->get(),
-            'earned' => UserBadge::query()->where('user_id', $userId)->with('badge')->latest('awarded_at')->get()->keyBy('badge_id'),
+            'badges' => $badges,
+            'earnedCount' => UserBadge::query()->where('user_id', $userId)->whereHas('badge')->count(),
         ]);
     }
 
@@ -107,8 +121,9 @@ class ParticipationController extends Controller
             'rewards' => Reward::query()->where('is_active', true)
                 ->where(fn ($q) => $q->whereNull('available_from')->orWhere('available_from', '<=', now()))
                 ->where(fn ($q) => $q->whereNull('available_until')->orWhere('available_until', '>=', now()))
-                ->orderBy('points_cost')->paginate(12),
-            'redemptions' => RewardRedemption::query()->with('reward')->where('user_id', $user->id)->latest('id')->paginate(10, ['*'], 'history'),
+                ->orderBy('points_cost')->orderBy('id')->paginate()->withQueryString(),
+            'redemptions' => RewardRedemption::query()->with('reward')->where('user_id', $user->id)->latest('id')
+                ->paginate(pageName: 'history')->withQueryString()->fragment('reward-history'),
             'balance' => (int) $user->pointWallet()->value('available_points'),
         ]);
     }

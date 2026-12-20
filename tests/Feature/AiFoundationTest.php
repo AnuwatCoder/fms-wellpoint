@@ -149,6 +149,22 @@ class AiFoundationTest extends TestCase
         $this->assertTrue($this->ai->probe()->successful());
     }
 
+    public function test_usage_history_pages_through_older_entries_in_groups_of_fifteen(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $super = User::factory()->create()->assignRole('super-admin');
+        $usage = app(AiUsage::class);
+        foreach (range(1, 16) as $number) {
+            $usage->cached(sprintf('sample_%02d', $number), $super->id);
+        }
+
+        $this->actingAs($super)->get(route('admin.ai.index'))->assertOk()
+            ->assertSeeInOrder(['sample_16', 'sample_02'])->assertDontSee('sample_01')
+            ->assertSee('page=2#usage-history');
+        $this->get(route('admin.ai.index', ['page' => 2]))->assertOk()
+            ->assertSee('sample_01')->assertDontSee('sample_02');
+    }
+
     public function test_only_verified_super_admin_can_view_usage_or_trigger_the_fixed_throttled_probe(): void
     {
         $this->seed(RolePermissionSeeder::class);

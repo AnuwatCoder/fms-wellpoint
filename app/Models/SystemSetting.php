@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/** @property array<string, mixed>|string|int|bool $value */
 #[Fillable(['group', 'key', 'value', 'description', 'is_public'])]
 class SystemSetting extends Model
 {

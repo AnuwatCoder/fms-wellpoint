@@ -12,7 +12,7 @@
                 <div>
                     <p class="font-semibold text-slate-900 dark:text-white">บัญชีเดียวสำหรับ WellPoint</p>
                     <p class="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        สมัครสมาชิกหรือเข้าสู่ระบบผ่าน Authentik โดยไม่ต้องสร้างรหัสผ่านแยกใน WellPoint
+                        สมัครผ่าน Authentik แล้วรอผู้ดูแลระบบอนุมัติก่อนเข้าใช้งานครั้งแรก
                     </p>
                 </div>
             </div>

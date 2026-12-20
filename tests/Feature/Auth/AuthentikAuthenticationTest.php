@@ -36,7 +36,7 @@ class AuthentikAuthenticationTest extends TestCase
         Exceptions::assertReported(InvalidArgumentException::class);
     }
 
-    public function test_verified_authentik_identity_is_provisioned_and_logged_in(): void
+    public function test_first_authentik_sign_in_creates_a_pending_participant_without_a_login_session(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $this->mockCallback($this->identity(
@@ -50,15 +50,20 @@ class AuthentikAuthenticationTest extends TestCase
         $user = User::query()->where('authentik_id', 'authentik-user-123')->sole();
 
         $response
-            ->assertRedirect(route('health-profile.edit'))
-            ->assertSessionHas('authentik_id_token', 'signed-id-token');
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'warning')
+            ->assertSessionMissing('authentik_id_token');
 
-        $this->assertAuthenticatedAs($user);
+        $this->assertGuest();
+        $this->get(route('login'))->assertOk()->assertSee('กรุณารอผู้ดูแลระบบอนุมัติ');
+        $this->get(route('health-profile.edit'))->assertRedirect(route('login'));
         $this->assertSame('member@example.com', $user->email);
         $this->assertSame('Authentik Member', $user->name);
         $this->assertNull($user->password);
         $this->assertNotNull($user->email_verified_at);
-        $this->assertNotNull($user->approved_at);
+        $this->assertNull($user->approved_at);
+        $this->assertNull($user->last_login_at);
+        $this->assertNull($user->joined_project_at);
         $this->assertTrue($user->hasRole(UserRole::Staff->value));
         $this->assertFalse($user->hasRole(UserRole::SuperAdmin->value));
         $this->assertDatabaseHas('user_profiles', ['user_id' => $user->id, 'locale' => 'th']);
@@ -70,13 +75,42 @@ class AuthentikAuthenticationTest extends TestCase
         ]);
     }
 
+    public function test_retrying_sign_in_cannot_approve_a_pending_account(): void
+    {
+        $user = User::factory()->pendingApproval()->create(['email' => 'waiting@example.com']);
+        $this->mockCallback($this->identity('waiting-id', $user->email, 'Waiting'));
+
+        $this->get(route('authentik.callback'))->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'warning')->assertSessionMissing('authentik_id_token');
+
+        $this->assertGuest();
+        $this->assertNull($user->refresh()->approved_at);
+        $this->assertNull($user->last_login_at);
+        $this->assertSame('waiting-id', $user->authentik_id);
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_different_authentik_subject_cannot_take_over_an_approved_account_by_email(): void
+    {
+        $user = User::factory()->create(['authentik_id' => 'original']);
+        $this->mockCallback($this->identity('new-subject', $user->email, 'Another Member'));
+
+        $this->get(route('authentik.callback'))->assertRedirect(route('login'))
+            ->assertSessionHas('status_variant', 'error');
+
+        $this->assertGuest();
+        $this->assertSame('original', $user->refresh()->authentik_id);
+    }
+
     public function test_existing_user_is_linked_by_email_and_keeps_their_role(): void
     {
         $this->seed(RolePermissionSeeder::class);
-        $user = User::factory()->pendingApproval()->create([
+        $user = User::factory()->create([
             'name' => 'Old Name',
             'email' => 'admin@example.com',
+            'approved_at' => now()->subWeek(),
         ]);
+        $approvedAt = $user->approved_at->timestamp;
         $user->assignRole(UserRole::Admin->value);
 
         $this->mockCallback($this->identity(
@@ -94,7 +128,7 @@ class AuthentikAuthenticationTest extends TestCase
         $this->assertSame('authentik-admin-456', $user->authentik_id);
         $this->assertSame('Updated Name', $user->name);
         $this->assertNull($user->password);
-        $this->assertNotNull($user->approved_at);
+        $this->assertSame($approvedAt, $user->approved_at->timestamp);
         $this->assertTrue($user->hasRole(UserRole::Admin->value));
         $this->assertFalse($user->hasRole(UserRole::Staff->value));
         $this->assertDatabaseHas('audit_logs', [
@@ -201,16 +235,29 @@ class AuthentikAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_authentik_name_is_escaped_when_rendered_after_sign_in(): void
+    public function test_approved_member_can_complete_onboarding_and_the_authentik_name_is_escaped(): void
     {
         $this->seed(RolePermissionSeeder::class);
+        $member = User::factory()->pendingApproval()->create([
+            'authentik_id' => 'authentik-unsafe-name',
+            'email' => 'safe@example.com',
+            'requires_health_profile' => true,
+        ])->assignRole(UserRole::Staff->value);
+        $admin = User::factory()->create()->assignRole(UserRole::Admin->value);
+        $this->actingAs($admin)->patch(route('admin.participants.update', $member), ['decision' => 'approve'])
+            ->assertSessionHas('success');
+        $this->post(route('logout'))->assertRedirect(route('home'));
+
         $this->mockCallback($this->identity(
             subject: 'authentik-unsafe-name',
             email: 'safe@example.com',
             name: '<script>alert("xss")</script>',
         ));
 
-        $this->get(route('authentik.callback'))->assertRedirect(route('health-profile.edit'));
+        $this->get(route('authentik.callback'))->assertRedirect(route('health-profile.edit'))
+            ->assertSessionHas('authentik_id_token', 'signed-id-token');
+        $this->assertAuthenticatedAs($member);
+        $this->assertNotNull($member->refresh()->last_login_at);
         $this->put(route('health-profile.update'), [
             'leaderboard_alias' => 'นักเดิน',
             'weight_kg' => 60,

@@ -187,6 +187,27 @@ class ProjectTest extends TestCase
         $this->get('/admin/project/badges?edit='.$badge->id)->assertOk()->assertSee('เกณฑ์รับเหรียญ');
     }
 
+    public function test_challenges_and_badges_paginate_independently_and_keep_the_earned_total(): void
+    {
+        foreach (range(1, 16) as $number) {
+            $this->challenge()->update(['name' => sprintf('Challenge %02d', $number)]);
+            $badge = Badge::create([
+                'key' => "badge-{$number}", 'name' => sprintf('Badge %02d', $number),
+                'rule_configuration' => ['metric' => 'streak_days', 'target' => $number],
+            ]);
+        }
+        $badge->awards()->create(['user_id' => $this->staff->id, 'awarded_at' => now()]);
+        $badge->update(['is_active' => false]);
+
+        $this->actingAs($this->staff)->get(route('challenges.index', ['page' => 2]))
+            ->assertOk()->assertSee('Challenge 16')->assertDontSee('Challenge 01')
+            ->assertSeeInOrder(['เหรียญของฉัน · 1', 'Badge 16', 'Badge 01', 'Badge 14'])
+            ->assertDontSee('Badge 15')->assertSee('page=2&badges=2#badges');
+        $this->get(route('challenges.index', ['page' => 2, 'badges' => 2]))
+            ->assertOk()->assertSee(['Challenge 16', 'เหรียญของฉัน · 1', 'Badge 15'])
+            ->assertDontSee(['Badge 16', 'Badge 14']);
+    }
+
     public function test_automatic_activity_same_request_repeat_period_cap_and_bangkok_midnight(): void
     {
         $item = $this->activity('manual_check_in');
@@ -305,7 +326,7 @@ class ProjectTest extends TestCase
         ] as $name => $attributes) {
             Reward::create(['sku' => $name, 'name' => 'แก้ว'.$name, 'points_cost' => 10, 'stock_quantity' => 5, ...$attributes]);
         }
-        foreach (range(1, 13) as $number) {
+        foreach (range(1, 16) as $number) {
             Reward::create(['sku' => "BAG-{$number}", 'name' => "กระเป๋ารุ่น {$number}", 'points_cost' => 25, 'stock_quantity' => 8]);
         }
 

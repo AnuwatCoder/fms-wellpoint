@@ -85,6 +85,7 @@ class DashboardMetrics
             ->join('users', 'users.id', '=', 'point_wallets.user_id')
             ->where('user_profiles.leaderboard_opt_in', true)
             ->where('users.status', 'active')
+            ->whereNotNull('users.approved_at')
             ->where('point_wallets.lifetime_earned_points', '>', $wallet->lifetime_earned_points)
             ->count() + 1;
     }

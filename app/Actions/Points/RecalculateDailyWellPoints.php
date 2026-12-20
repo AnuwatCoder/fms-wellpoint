@@ -50,6 +50,7 @@ class RecalculateDailyWellPoints
             })
             ->orderByDesc('minimum_value')
             ->orderBy('priority')
+            ->orderBy('id')
             ->first();
 
         $desiredPoints = $rule === null

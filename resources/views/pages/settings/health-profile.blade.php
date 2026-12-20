@@ -13,7 +13,7 @@
         <flux:input
             name="leaderboard_alias" label="นามแฝง" autocomplete="nickname"
             :value="old('leaderboard_alias', $profile?->leaderboard_alias)"
-            description="ใช้แสดงในอันดับสุขภาพเมื่อเข้าร่วมและไม่ได้เลือกแสดงชื่อจริง"
+            description="ใช้แสดงในอันดับรายบุคคลเมื่อเข้าร่วมการจัดอันดับ"
             placeholder="เช่น นักเดินยามเช้า" maxlength="40" required
         />
 

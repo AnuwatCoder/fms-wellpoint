@@ -1,11 +1,12 @@
 <div x-data="pwaStatus" x-cloak>
     <div
-        x-show="!online"
+        x-show="!online || syncLabel"
         role="status"
         class="fixed inset-x-3 top-3 z-[70] mx-auto flex max-w-xl items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-center text-sm font-medium text-white shadow-xl dark:bg-white dark:text-slate-950"
     >
         <flux:icon.info class="size-4 shrink-0" />
-        ออฟไลน์อยู่ — ดูข้อมูลเดิมได้ แต่การส่งหลักฐานต้องรออินเทอร์เน็ต
+        <span x-text="online ? syncLabel : (ready ? 'ออฟไลน์ · ' + (syncLabel || 'ดูข้อมูลล่าสุดและเก็บหลักฐานได้') : 'ออฟไลน์ · ยังไม่ได้เปิดการเก็บข้อมูลในเครื่อง')"></span>
+        <a class="shrink-0 underline" href="/offline.html">ดูคิว</a>
     </div>
 
     <div

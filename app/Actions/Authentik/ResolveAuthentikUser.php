@@ -4,6 +4,7 @@ namespace App\Actions\Authentik;
 
 use App\Models\User;
 use App\Services\ProjectAudit;
+use App\Services\ProjectSettings;
 use App\UserRole;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,10 @@ class ResolveAuthentikUser
                 ->lockForUpdate()
                 ->first();
 
-            if ($userBySubject !== null && $userByEmail !== null && ! $userBySubject->is($userByEmail)) {
+            if ($userByEmail !== null && (
+                ($userBySubject !== null && ! $userBySubject->is($userByEmail))
+                || ($userByEmail->authentik_id !== null && $userByEmail->authentik_id !== $authentikId)
+            )) {
                 throw new DomainException('The Authentik subject and email resolve to different users.');
             }
 
@@ -63,10 +67,9 @@ class ResolveAuthentikUser
                     'email' => $email,
                     'password' => null,
                     'email_verified_at' => now(),
-                    'approved_at' => now(),
+                    'approved_at' => null,
+                    'daily_step_goal' => ProjectSettings::current()['goal'],
                     'status' => 'active',
-                    'joined_project_at' => now(),
-                    'last_login_at' => now(),
                 ]);
             } else {
                 $user->forceFill([
@@ -75,10 +78,14 @@ class ResolveAuthentikUser
                     'email' => $email,
                     'password' => null,
                     'email_verified_at' => $user->email_verified_at ?? now(),
-                    'approved_at' => now(),
-                    'joined_project_at' => $user->joined_project_at ?? now(),
-                    'last_login_at' => now(),
-                ])->save();
+                ]);
+
+                if ($user->approved_at !== null) {
+                    $user->joined_project_at ??= now();
+                    $user->last_login_at = now();
+                }
+
+                $user->save();
             }
 
             $user->profile()->firstOrCreate([], ['locale' => 'th']);

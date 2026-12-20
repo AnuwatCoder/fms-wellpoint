@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
+/**
+ * @property PointTransactionType $type
+ * @property array<string, mixed>|null $metadata
+ */
 #[Fillable([
     'point_wallet_id',
     'user_id',

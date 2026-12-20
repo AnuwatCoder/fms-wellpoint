@@ -1,4 +1,4 @@
-@props(['admin' => false, 'open' => false])
+@props(['admin' => false, 'open' => false, 'label' => null, 'icon' => null])
 
 <details name="wellpoint-navigation" class="group/section" @if ($open) open @endif>
     <summary @class([
@@ -6,8 +6,8 @@
         'bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-200 dark:hover:bg-indigo-400/25' => $admin,
         'bg-brand-50 text-brand-800 hover:bg-brand-100 dark:bg-brand-400/15 dark:text-brand-200 dark:hover:bg-brand-400/25' => ! $admin,
     ])>
-        <flux:icon :name="$admin ? 'shield-check' : 'user-round'" class="size-5" />
-        {{ $admin ? 'เมนูผู้ดูแลระบบ' : 'เมนูผู้ใช้ทั่วไป' }}
+        <flux:icon :name="$icon ?? ($admin ? 'shield-check' : 'user-round')" class="size-5" />
+        {{ $label ?? ($admin ? 'เมนูผู้ดูแลระบบ' : 'เมนูผู้ใช้ทั่วไป') }}
         <flux:icon.chevron-down class="ms-auto size-4 group-open/section:rotate-180" />
     </summary>
     <div @class([

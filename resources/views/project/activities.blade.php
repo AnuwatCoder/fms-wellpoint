@@ -51,7 +51,7 @@
         @endforelse
     </div>
     {{ $activities->links() }}
-    <section class="project-card">
+    <section class="project-card scroll-mt-20" id="activity-history">
         <h2>ประวัติกิจกรรม</h2>
         @forelse($history as $entry)
             <div class="border-t border-slate-200 pt-3 dark:border-slate-700">

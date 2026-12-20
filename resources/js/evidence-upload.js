@@ -1,6 +1,5 @@
 import Cropper from 'cropperjs';
-import { createWorker } from 'tesseract.js';
-import { parseOcr } from './step-ocr';
+import { readSteps } from './local-ocr';
 
 const canvasToBlob = (canvas) => new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('สร้างรูปภาพไม่สำเร็จ')), 'image/jpeg', 0.9);
@@ -21,14 +20,57 @@ document.addEventListener('alpine:init', () => {
         local: null,
         busy: false,
         ready: false,
+        prepared: null,
+        localOnly: false,
+        saving: false,
+        saved: '',
         uploadProgress: 0,
         ocrProgress: 0,
         status: 'เลือกรูปภาพจากอุปกรณ์เพื่อเริ่มต้น',
         error: null,
 
         init() {
+            this.handleSubmit = event => {
+                if (event.target.id !== 'evidence-confirmation' || (navigator.onLine && !this.localOnly)) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                this.queueEvidence();
+            };
+            document.addEventListener('submit', this.handleSubmit, true);
             this.$watch('busy', () => this.$dispatch('capture-busy', this.busy || this.aiBusy));
             this.$watch('aiBusy', () => this.$dispatch('capture-busy', this.busy || this.aiBusy));
+        },
+
+        async queueEvidence() {
+            if (this.saving || this.busy || this.aiBusy) return;
+            if (!this.ready || !this.prepared) {
+                this.error = 'กรุณาเลือกและยืนยันภาพก่อนบันทึก';
+                return;
+            }
+            this.saving = true;
+            try {
+                const store = window.WellPointOffline;
+                const profile = await store?.current();
+                const owner = document.querySelector('meta[name="wellpoint-owner"]')?.content;
+                if (!profile || profile.locked || profile.owner !== owner || !profile.snapshot.providers) {
+                    this.error = 'ยังไม่ได้เปิดโหมดออฟไลน์สำหรับบัญชีนี้ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนส่ง';
+                    return;
+                }
+                await store.enqueue(profile, this.prepared, {
+                    provider: wire.get('provider'), evidenceDate: wire.get('evidenceDate'),
+                    confirmedSteps: wire.get('confirmedSteps'), ocrSteps: this.local?.steps,
+                    ocrDate: this.local?.date, ocrConfidence: this.local?.confidence,
+                });
+                this.clearFields();
+                this.resetCapture();
+                this.$refs.file.value = '';
+                this.saved = 'เก็บหลักฐานในเครื่องแล้ว ตรวจสถานะได้ที่เมนูโหมดออฟไลน์';
+                store.sync().catch(() => {});
+            } catch {
+                this.error = 'บันทึกหลักฐานในเครื่องไม่สำเร็จ กรุณาตรวจสอบพื้นที่ว่างแล้วลองอีกครั้ง';
+            } finally {
+                this.saving = false;
+            }
         },
 
         clearFields() {
@@ -41,6 +83,7 @@ document.addEventListener('alpine:init', () => {
         async select(event) {
             if (this.busy || this.aiBusy) return;
             const [file] = event.target.files;
+            this.saved = '';
             this.resetCapture();
             this.clearFields();
             if (!file) return;
@@ -116,8 +159,9 @@ document.addEventListener('alpine:init', () => {
             this.clearFields();
             this.ready = false;
             this.uploadProgress = this.ocrProgress = 0;
-            this.status = 'กำลังอัปโหลดไฟล์แบบส่วนตัว';
-            const upload = new Promise((resolve, reject) => {
+            this.localOnly = !navigator.onLine;
+            this.status = this.localOnly ? 'กำลังเตรียมภาพในเครื่อง' : 'กำลังอัปโหลดไฟล์แบบส่วนตัว';
+            const upload = this.localOnly ? Promise.resolve() : new Promise((resolve, reject) => {
                 wire.upload('photo', file, resolve, reject, (event) => {
                     this.uploadProgress = event.detail.progress;
                 });
@@ -126,7 +170,11 @@ document.addEventListener('alpine:init', () => {
             const ocr = this.runOcr(file);
             const [uploadResult, ocrResult] = await Promise.allSettled([upload, ocr]);
 
-            if (uploadResult.status === 'rejected') throw uploadResult.reason;
+            if (uploadResult.status === 'rejected') {
+                if (navigator.onLine) throw uploadResult.reason;
+                this.localOnly = true;
+            }
+            this.prepared = file;
 
             if (cropped) {
                 this.cropFile = file;
@@ -138,13 +186,13 @@ document.addEventListener('alpine:init', () => {
                 wire.set('ocrDate', this.local.date, false);
                 wire.set('confirmedSteps', this.local.steps, false);
                 if (this.local.date) wire.set('evidenceDate', this.local.date, false);
-                await wire.set('ocrConfidence', this.local.confidence);
+                await wire.set('ocrConfidence', this.local.confidence, !this.localOnly && navigator.onLine);
             }
             this.ready = true;
             this.busy = false;
             this.status = ocrResult.status === 'fulfilled'
                 ? 'พร้อมตรวจสอบและยืนยันข้อมูล'
-                : 'อัปโหลดแล้ว กรุณากรอกจำนวนก้าวด้วยตนเอง';
+                : 'เตรียมภาพแล้ว กรุณากรอกจำนวนก้าวด้วยตนเอง';
 
             if (ocrResult.status === 'rejected') {
                 this.error = 'OCR อ่านภาพนี้ไม่สำเร็จ แต่คุณยังกรอกข้อมูลและส่งหลักฐานได้';
@@ -153,35 +201,7 @@ document.addEventListener('alpine:init', () => {
 
         async runOcr(file) {
             this.status = 'กำลังอ่านข้อความบนอุปกรณ์ของคุณ';
-            // A slow or failed language download must not block manual entry or the AI option.
-            let timer;
-            let finished = false;
-            const timeout = new Promise((_, reject) => {
-                timer = setTimeout(() => reject(new Error('OCR timeout')), 30000);
-            });
-            const loading = createWorker(['eng', 'tha'], 1, {
-                workerPath: '/vendor/tesseract/worker.min.js',
-                corePath: '/vendor/tesseract/core',
-                langPath: '/vendor/tesseract/lang',
-                logger: (message) => {
-                    if (!finished && typeof message.progress === 'number') {
-                        this.ocrProgress = Math.round(message.progress * 100);
-                    }
-                },
-            });
-
-            try {
-                const worker = await Promise.race([loading, timeout]);
-                const result = await Promise.race([worker.recognize(file), timeout]);
-                return {
-                    ...parseOcr(result.data.text || ''),
-                    confidence: Math.max(0, Math.min(1, (result.data.confidence || 0) / 100)),
-                };
-            } finally {
-                finished = true;
-                clearTimeout(timer);
-                loading.then(worker => worker.terminate()).catch(() => {});
-            }
+            return readSteps(file, progress => { this.ocrProgress = progress; }, !navigator.onLine);
         },
 
         async smartOcr() {
@@ -242,6 +262,8 @@ document.addEventListener('alpine:init', () => {
 
         resetCapture() {
             this.clearReading();
+            this.prepared = null;
+            this.localOnly = false;
             this.cropper?.destroy();
             this.cropper = null;
             if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
@@ -255,6 +277,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         destroy() {
+            document.removeEventListener('submit', this.handleSubmit, true);
             this.resetCapture();
         },
     }));

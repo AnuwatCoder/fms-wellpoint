@@ -6,6 +6,8 @@ use App\Http\Controllers\AuthentikSessionController;
 use App\Http\Controllers\EvidenceExportController;
 use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\MemberCoachController;
+use App\Http\Controllers\OfflineController;
+use App\Http\Controllers\ParticipantController;
 use App\Http\Controllers\SmartOcrController;
 use App\Http\Controllers\StepEvidenceFileController;
 use App\Http\Middleware\EnsureHealthProfileIsComplete;
@@ -40,6 +42,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware(['auth', 'verified', EnsureHealthProfileIsComplete::class])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
+    Route::prefix('pwa')->name('pwa.')->controller(OfflineController::class)
+        ->middleware(['permission:dashboard.view', 'throttle:60,1,offline'])->group(function () {
+            Route::get('snapshot', 'snapshot')->name('snapshot');
+            Route::post('evidence', 'evidence')->middleware('permission:steps.submit')->name('evidence');
+        });
+
     Route::prefix('coach')->name('coach.')->middleware('permission:dashboard.view')->group(function () {
         Route::get('/', [MemberCoachController::class, 'index'])->name('index');
         Route::post('advice', [MemberCoachController::class, 'advice'])->middleware('throttle:3,1,member-coach')->name('advice');
@@ -64,6 +72,11 @@ Route::middleware(['auth', 'verified', EnsureHealthProfileIsComplete::class])->g
         ->name('leaderboard');
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        Route::middleware('permission:users.manage')->controller(ParticipantController::class)->group(function () {
+            Route::get('participants', 'index')->name('participants.index');
+            Route::patch('participants/{participant}', 'update')->whereNumber('participant')->name('participants.update');
+        });
+
         Route::prefix('assistant')->name('assistant.')->controller(AdminAssistantController::class)
             ->middleware('throttle:10,1,admin-assistant')->group(function () {
                 Route::post('steps/{evidence}', 'steps')->whereNumber('evidence')->middleware('permission:evidences.review')->name('steps');

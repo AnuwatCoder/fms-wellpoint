@@ -29,6 +29,7 @@
     "Forgot password": "ลืมรหัสผ่าน",
     "Forgot your password?": "ลืมรหัสผ่าน?",
     "Full name": "ชื่อ-นามสกุล",
+    "Go to page :page": "ไปที่หน้า :page",
     "Light": "สว่าง",
     "Log in": "เข้าสู่ระบบ",
     "Log in to your account": "เข้าสู่ระบบ FMS WellPoint",
@@ -40,6 +41,7 @@
     "New password": "รหัสผ่านใหม่",
     "No passkeys yet": "ยังไม่มี Passkey",
     "Or continue with email": "หรือเข้าสู่ระบบด้วยอีเมล",
+    "Pagination Navigation": "เลือกหน้ารายการ",
     "Password": "รหัสผ่าน",
     "Password updated.": "อัปเดตรหัสผ่านแล้ว",
     "Passkey name": "ชื่อ Passkey",
@@ -61,6 +63,7 @@
     "Security": "ความปลอดภัย",
     "Security settings": "ตั้งค่าความปลอดภัย",
     "Settings": "ตั้งค่า",
+    "Showing": "แสดง",
     "Sign in with a passkey": "เข้าสู่ระบบด้วย Passkey",
     "Sign up": "สมัครเข้าร่วม",
     "System": "ตามระบบ",
@@ -69,5 +72,10 @@
     "Update password": "อัปเดตรหัสผ่าน",
     "Update the appearance settings for your account": "เลือกรูปแบบการแสดงผลสำหรับบัญชี",
     "Update your name and email address": "แก้ไขชื่อและที่อยู่อีเมล",
-    "Your email address is unverified.": "อีเมลของคุณยังไม่ได้รับการยืนยัน"
+    "Your email address is unverified.": "อีเมลของคุณยังไม่ได้รับการยืนยัน",
+    "of": "จากทั้งหมด",
+    "pagination.next": "ถัดไป",
+    "pagination.previous": "ก่อนหน้า",
+    "results": "รายการ",
+    "to": "ถึง"
 }
