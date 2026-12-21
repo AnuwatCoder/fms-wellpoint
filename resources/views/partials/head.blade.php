@@ -1,3 +1,5 @@
+@use('App\Support\Asset')
+
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="csrf-token" content="{{ csrf_token() }}" />
@@ -14,14 +16,15 @@
     {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
 </title>
 
-<link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="/manifest.webmanifest">
 
 <link rel="preload" href="/fonts/anuphan/thai.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/anuphan/latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/anuphan/anuphan.css">
 
-@vite(['resources/css/app.css', 'resources/js/app.js'])
+<link rel="stylesheet" href="{{ Asset::url('resources/css/app.css') }}">
+<script type="module" src="{{ Asset::url('resources/js/app.js') }}"></script>
 @fluxAppearance

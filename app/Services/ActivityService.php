@@ -8,6 +8,7 @@ use App\Models\ActivitySubmission;
 use App\Models\HealthActivity;
 use App\Models\StepRecord;
 use App\Models\User;
+use App\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -152,6 +153,69 @@ final class ActivityService
             }
             throw $exception;
         }
+    }
+
+    public function recordParticipation(User $actor, int $memberId, int $activityId, string $requestId, ?string $note): ActivitySubmission
+    {
+        Gate::forUser($actor)->authorize('activities.manage');
+        $key = Uuid::uuid5(Uuid::NAMESPACE_URL, "admin-participation:{$actor->id}:{$requestId}")->toString();
+
+        return DB::transaction(function () use ($actor, $memberId, $activityId, $key, $note): ActivitySubmission {
+            $member = User::query()->whereKeyNot($actor->id)->lockForUpdate()->findOrFail($memberId);
+            $existing = ActivitySubmission::query()->where('idempotency_key', $key)->first();
+            if ($existing) {
+                abort_if($existing->user_id !== $member->id || $existing->health_activity_id !== $activityId, 409);
+
+                return $existing;
+            }
+            abort_if($member->status !== 'active' || $member->approved_at === null
+                || $member->roles()->where('name', '!=', UserRole::Staff->value)->exists(), 404);
+
+            $activity = HealthActivity::query()->lockForUpdate()->findOrFail($activityId);
+            $category = ActivityCategory::query()->sharedLock()->findOrFail($activity->activity_category_id);
+            if (! $category->is_active || $activity->status !== 'published' || $activity->starts_at?->isFuture() || $activity->ends_at?->isPast()) {
+                throw ValidationException::withMessages(['activity' => 'กิจกรรมไม่ได้เปิดให้บันทึกการเข้าร่วมในขณะนี้']);
+            }
+
+            $today = CarbonImmutable::now(config('wellpoint.display_timezone'))->startOfDay();
+            $previous = ActivitySubmission::query()->where('health_activity_id', $activity->id)
+                ->where('user_id', $member->id)->whereIn('status', ['pending', 'approved']);
+            $period = clone $previous;
+            $since = self::periodStart($activity->frequency, $today);
+            if ($since) {
+                $period->where('submitted_at', '>=', $since->utc());
+            }
+            if ($activity->frequency !== 'unlimited' && $period->exists()) {
+                throw ValidationException::withMessages(['activity' => 'ผู้เข้าร่วมมีกิจกรรมนี้ในรอบปัจจุบันแล้ว']);
+            }
+
+            $points = $activity->points;
+            if ($activity->maximum_points !== null) {
+                $reserved = $previous->get(['submission_data'])
+                    ->sum(fn (ActivitySubmission $row): int => (int) ($row->submission_data['points'] ?? 0));
+                $points = min($points, $activity->maximum_points - $reserved);
+                if ($points <= 0) {
+                    throw ValidationException::withMessages(['activity' => 'ผู้เข้าร่วมได้รับคะแนนครบตามเพดานกิจกรรมแล้ว']);
+                }
+            }
+
+            $submission = ActivitySubmission::query()->create([
+                'user_id' => $member->id,
+                'health_activity_id' => $activity->id,
+                'submitted_at' => now(),
+                'idempotency_key' => $key,
+                'risk_level' => 'low',
+                'status' => 'pending',
+                'submission_data' => [
+                    'points' => $points,
+                    'mode' => 'admin_confirmation',
+                    'recorded_by' => $actor->id,
+                ],
+            ]);
+            $this->decide($submission, true, $actor, $note);
+
+            return $submission;
+        }, 3);
     }
 
     public function review(User $actor, int $id, bool $approve, ?string $note): void

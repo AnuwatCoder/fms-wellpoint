@@ -1,5 +1,7 @@
+@use('App\Support\Asset')
+
 @assets
-@vite('resources/js/passkeys.js')
+    <script type="module" src="{{ Asset::url('resources/js/passkeys.js') }}"></script>
 @endassets
 
 <div

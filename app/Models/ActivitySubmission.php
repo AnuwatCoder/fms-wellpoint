@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property CarbonImmutable $submitted_at
- * @property array{points:int,mode:string,steps?:int} $submission_data
+ * @property array{points:int,mode:string,steps?:int,recorded_by?:int} $submission_data
  */
 #[Fillable(['health_activity_id', 'user_id', 'idempotency_key', 'status', 'risk_level', 'evidence_path', 'evidence_sha256', 'submission_data', 'submitted_at', 'reviewed_by', 'reviewed_at', 'review_note'])]
 class ActivitySubmission extends Model

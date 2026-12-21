@@ -14,6 +14,7 @@ use App\Http\Middleware\EnsureHealthProfileIsComplete;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
+Route::view('privacy-notice', 'privacy-notice')->name('privacy.notice');
 
 Route::middleware(['guest', 'throttle:20,1'])
     ->controller(AuthentikSessionController::class)

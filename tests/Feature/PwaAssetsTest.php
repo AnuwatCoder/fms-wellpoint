@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\Asset;
 use Tests\TestCase;
 
 class PwaAssetsTest extends TestCase
@@ -33,6 +34,22 @@ class PwaAssetsTest extends TestCase
         $this->assertSame('standalone', $manifest['display']);
         $this->assertFileExists(public_path('icons/icon-192.png'));
         $this->assertFileExists(public_path('icons/icon-512.png'));
+    }
+
+    public function test_application_loads_versioned_assets_from_the_neutral_build_manifest(): void
+    {
+        $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('tailwind-cli-esbuild', $manifest['_format']);
+
+        $response = $this->get('/')->assertOk();
+
+        foreach (['resources/css/app.css', 'resources/js/app.js'] as $source) {
+            $entry = $manifest[$source];
+
+            $this->assertFileExists(public_path('build/'.$entry['file']));
+            $response->assertSee(Asset::url($source), false);
+        }
     }
 
     public function test_service_worker_does_not_cache_navigations_or_private_evidence_routes(): void

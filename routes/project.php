@@ -85,6 +85,7 @@ Route::middleware(['auth', 'verified', 'throttle:90,1,wellpoint-project'])->grou
         Route::post('rewards/{reward}', 'redeem')->whereNumber('reward')->middleware('permission:rewards.redeem')->name('rewards.redeem');
     });
     Route::prefix('admin/project')->controller(ProjectAdminController::class)->group(function () {
+        Route::post('activities/participations', 'participate')->middleware('permission:activities.manage')->name('project.participations.store');
         Route::post('review/{submission}', 'review')->whereNumber('submission')->middleware('permission:activities.manage')->name('project.review');
         Route::post('rewards/collect', 'collect')->middleware('permission:rewards.manage')->name('project.collect');
         Route::get('{section}', 'index')->name('project.admin');

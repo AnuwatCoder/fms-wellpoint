@@ -138,21 +138,36 @@
 
             <section id="privacy" class="mx-auto w-full max-w-xl lg:max-w-none">
                 <h2 class="mb-3 text-2xl font-bold tracking-tight">ข้อมูลสุขภาพเป็นของคุณ</h2>
-                <div class="health-card grid gap-5 lg:grid-cols-2 lg:gap-12">
+                <div class="health-card grid gap-5 sm:grid-cols-2 lg:gap-x-12 lg:gap-y-7">
                     <div>
                         <h3 class="health-heading text-brand-700 dark:text-brand-300"><flux:icon.user-round class="size-5" />การแสดงชื่อ</h3>
                         <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">คุณเลือกได้ว่าจะเข้าร่วมตารางอันดับหรือไม่ และกำหนดชื่อที่แสดงได้ในโปรไฟล์</p>
                     </div>
                     <div>
                         <h3 class="health-heading text-brand-700 dark:text-brand-300"><flux:icon.shield-check class="size-5" />หลักฐานเป็นส่วนตัว</h3>
-                        <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">ภาพที่ส่งใช้เพื่อตรวจสอบจำนวนก้าวเท่านั้น ระบบจะไม่แสดงภาพของคุณบนตารางอันดับ</p>
+                        <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">ภาพใช้ตรวจสอบจำนวนก้าวหรือกิจกรรมโดยผู้มีสิทธิ์เท่านั้น และจะไม่แสดงบนตารางอันดับ</p>
+                    </div>
+                    <div>
+                        <h3 class="health-heading text-brand-700 dark:text-brand-300"><flux:icon.adjustments-horizontal class="size-5" />คุณควบคุมข้อมูลได้</h3>
+                        <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">ถอนความยินยอมด้านอันดับ ปรับการแจ้งเตือน และส่งคำขอลบบัญชีได้จากระบบ</p>
+                    </div>
+                    <div>
+                        <h3 class="health-heading text-brand-700 dark:text-brand-300"><flux:icon.lock-closed class="size-5" />ใช้เท่าที่จำเป็น</h3>
+                        <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">ระบบใช้ข้อมูลเพื่อดำเนินโครงการ ตรวจหลักฐาน คำนวณคะแนน มอบรางวัล และรักษาความปลอดภัย</p>
+                    </div>
+                    <div class="flex flex-col items-start justify-between gap-4 border-t border-slate-200 pt-5 sm:col-span-2 sm:flex-row sm:items-center dark:border-slate-700">
+                        <p class="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">อ่านรายละเอียดข้อมูลที่เก็บ วัตถุประสงค์ ผู้รับข้อมูล ระยะเวลาเก็บ สิทธิ และช่องทางติดต่อ DPO ก่อนเข้าร่วมโครงการ</p>
+                        <a href="{{ route('privacy.notice') }}" class="project-button shrink-0">
+                            <flux:icon.document-text class="size-4.5" />
+                            อ่านประกาศฉบับเต็ม
+                        </a>
                     </div>
                 </div>
             </section>
         </main>
 
         <footer class="px-4 py-7 text-center text-sm text-slate-500 dark:text-slate-400">
-            FMS WellPoint · Smart Health Bank · Phase 6.3
+            FMS WellPoint · Smart Health Bank · <a href="{{ route('privacy.notice') }}" class="font-semibold text-brand-700 hover:underline dark:text-brand-300">ประกาศความเป็นส่วนตัว</a>
         </footer>
 
         <x-pwa-status />

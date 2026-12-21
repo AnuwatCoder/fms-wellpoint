@@ -79,6 +79,7 @@ class ProjectTest extends TestCase
         $this->post('/challenges/1')->assertForbidden();
         $this->post('/rewards/1')->assertForbidden();
         $this->actingAs($this->staff)->post('/admin/project/rewards/collect')->assertForbidden();
+        $this->post('/admin/project/activities/participations')->assertForbidden();
         $this->post('/admin/project/review/1')->assertForbidden();
         foreach (['categories', 'activities', 'challenges', 'badges', 'rewards'] as $section) {
             $this->actingAs($this->staff)->get('/admin/project/'.$section)->assertForbidden();
@@ -153,6 +154,56 @@ class ProjectTest extends TestCase
             ->assertOk()->assertSee('พบ 1 รายการ')->assertSee(route('project.review', $other));
         $this->get(route('project.admin', ['activities', 'tab' => 'reviews', 'filter' => 'low', 'q' => $this->staff->name]))
             ->assertOk()->assertSee('ไม่พบรายการที่ตรงกับตัวกรอง');
+    }
+
+    public function test_admin_can_record_an_approved_members_activity_once(): void
+    {
+        $activity = $this->activity('manual_check_in');
+        $pending = User::factory()->pendingApproval()->create()->assignRole('staff');
+        $url = route('project.participations.store');
+        $requestId = (string) Str::uuid();
+        $payload = [
+            'request_id' => $requestId,
+            'member_id' => $this->staff->id,
+            'health_activity_id' => $activity->id,
+            'note' => 'ผู้ดูแลยืนยันจากรายชื่อหน้างาน',
+        ];
+
+        $this->actingAs($this->admin)->get(route('project.admin', [
+            'activities',
+            'participation' => 1,
+            'member' => $this->staff->id,
+        ]))->assertOk()->assertSee($this->staff->name)->assertSee($activity->name)->assertSee($url)
+            ->assertDontSee($pending->name);
+        $this->post($url)->assertSessionHasErrors(['request_id', 'member_id', 'health_activity_id']);
+        $this->post($url, [...$payload, 'member_id' => $this->admin->id])->assertNotFound();
+        $this->post($url, [...$payload, 'member_id' => $pending->id])->assertNotFound();
+
+        $this->post($url, $payload)->assertRedirect(route('project.admin', [
+            'section' => 'activities',
+            'participation' => 1,
+            'member' => $this->staff->id,
+        ]))->assertSessionHasNoErrors();
+        $this->post($url, $payload)->assertSessionHasNoErrors();
+
+        $submission = ActivitySubmission::query()->sole();
+        $this->assertSame('approved', $submission->status);
+        $this->assertSame($this->admin->id, $submission->reviewed_by);
+        $this->assertSame('admin_confirmation', $submission->submission_data['mode']);
+        $this->assertSame($this->admin->id, $submission->submission_data['recorded_by']);
+        $this->assertSame('ผู้ดูแลยืนยันจากรายชื่อหน้างาน', $submission->review_note);
+        $this->assertDatabaseCount('activity_submissions', 1);
+        $this->assertDatabaseCount('point_transactions', 1);
+        $this->assertDatabaseHas('point_wallets', ['user_id' => $this->staff->id, 'available_points' => 4]);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $this->admin->id, 'event' => 'activity.approved']);
+
+        $this->post($url, [...$payload, 'request_id' => (string) Str::uuid()])->assertSessionHasErrors('activity');
+        $this->assertDatabaseCount('activity_submissions', 1);
+        $this->assertDatabaseCount('point_transactions', 1);
+
+        $activity->update(['status' => 'archived']);
+        $this->post($url, [...$payload, 'request_id' => (string) Str::uuid()])->assertSessionHasErrors('activity');
+        $this->assertDatabaseCount('activity_submissions', 1);
     }
 
     public function test_challenges_with_participants_allow_description_and_status_edits_but_keep_existing_rules(): void

@@ -1,6 +1,6 @@
 importScripts('/offline-store.js');
 
-const CACHE_VERSION = 'fms-wellpoint-v6';
+const CACHE_VERSION = 'fms-wellpoint-b85db0d83110';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const PRECACHE = [
@@ -14,22 +14,36 @@ const PRECACHE = [
     '/icons/icon-512.png',
 ];
 
+const buildAssetPath = entry => {
+    if (! entry
+        || typeof entry.file !== 'string'
+        || entry.file.includes('..')
+        || ! /^assets\/(?:[\w.-]+\/)*[\w.-]+\.js$/.test(entry.file)
+        || ! /^[a-f0-9]{12}$/.test(entry.version)) {
+        throw new Error('Missing offline build');
+    }
+
+    return `/build/${entry.file}?v=${entry.version}`;
+};
+
 async function installShell() {
     const cache = await caches.open(STATIC_CACHE);
     const manifest = await fetch('/build/manifest.json', { cache: 'reload', redirect: 'error' });
-    if (!manifest.ok) throw new Error('Build manifest unavailable');
+    if (! manifest.ok) throw new Error('Build manifest unavailable');
     const entries = await manifest.clone().json();
     const assets = new Set(PRECACHE);
+
     function include(key) {
         const entry = entries[key];
-        if (!entry?.file?.startsWith('assets/')) throw new Error('Missing offline build');
-        const path = '/build/' + entry.file;
-        if (assets.has(path)) return;
-        assets.add(path);
+        const asset = buildAssetPath(entry);
+
+        if (assets.has(asset)) return;
+        assets.add(asset);
         for (const dependency of entry.imports || []) include(dependency);
     }
+
     include('resources/js/offline.js');
-    await cache.addAll([...assets].map(path => new Request(path, { cache: 'reload', redirect: 'error' })));
+    await cache.addAll([...assets].map(asset => new Request(asset, { cache: 'reload', redirect: 'error' })));
     await cache.put('/build/manifest.json', manifest);
 }
 
@@ -38,7 +52,7 @@ self.addEventListener('install', event => event.waitUntil(installShell()));
 self.addEventListener('activate', (event) => {
     event.waitUntil(Promise.all([
         caches.keys().then((keys) => Promise.all(
-            keys.filter((key) => key.startsWith('fms-wellpoint-') && ![STATIC_CACHE, RUNTIME_CACHE].includes(key))
+            keys.filter((key) => key.startsWith('fms-wellpoint-') && ! [STATIC_CACHE, RUNTIME_CACHE].includes(key))
                 .map((key) => caches.delete(key)),
         )),
         self.clients.claim(),
@@ -92,7 +106,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (!isCacheableAsset(url)) return;
+    if (! isCacheableAsset(url)) return;
 
     event.respondWith(caches.match(request).then(async (cached) => {
         if (cached) return cached;
@@ -100,7 +114,7 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         const cacheControl = response.headers.get('Cache-Control') || '';
 
-        if (response.ok && !response.redirected && !/private|no-store/i.test(cacheControl)) {
+        if (response.ok && ! response.redirected && ! /private|no-store/i.test(cacheControl)) {
             const cache = await caches.open(RUNTIME_CACHE);
             await cache.put(request, response.clone());
         }

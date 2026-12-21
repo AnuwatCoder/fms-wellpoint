@@ -36,7 +36,7 @@
 
 - PHPUnit: 65 tests passed with 228 assertions, including duplicate submission, idempotent approval, daily point delta, upload validation, private file access, role access, leaderboard privacy, CSV safety, local OCR assets and PWA cache policy.
 - Larastan/PHPStan passes at the configured project level with zero errors.
-- Vite production build completes with OCR, cropper and chart dependencies bundled.
+- Production frontend build completes with OCR, cropper and chart dependencies bundled.
 - Composer and npm report zero known vulnerability advisories after the Phase 2 dependency installation.
 
 ## Remaining production gate

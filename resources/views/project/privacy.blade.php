@@ -1,4 +1,9 @@
 <x-project-page title="ความเป็นส่วนตัว">
+    <section class="project-card">
+        <h2>ประกาศความเป็นส่วนตัวฉบับเต็ม</h2>
+        <p>ตรวจสอบข้อมูลที่ระบบเก็บ วัตถุประสงค์ ผู้รับข้อมูล ระยะเวลาเก็บ สิทธิ และช่องทางติดต่อ DPO ได้ตลอดเวลา</p>
+        <a href="{{ route('privacy.notice') }}" class="project-link w-fit"><flux:icon.document-text class="size-4.5" />อ่านประกาศความเป็นส่วนตัว</a>
+    </section>
     @can('leaderboard.view')
         <form class="project-card" method="post" action="{{ route('privacy.consent') }}">
             @csrf

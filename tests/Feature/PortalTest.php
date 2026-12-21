@@ -92,7 +92,9 @@ class PortalTest extends TestCase
             $this->actingAs($super)->get(route('admin.'.$page))->assertOk();
         }
         $this->post(route('admin.privacy.resolve', $id), ['reference' => 'case-123'])->assertSessionHasNoErrors();
-        $this->actingAs($this->staff)->get(route('privacy.index'))->assertSee('case-123');
+        $this->actingAs($this->staff)->get(route('privacy.index'))
+            ->assertSee('case-123')
+            ->assertSee(route('privacy.notice'), false);
         $role = ['role' => 'admin', 'confirm' => 1];
         $this->actingAs($super)->post(route('admin.roles.assign', $super), $role)->assertForbidden();
         $this->post(route('admin.roles.assign', $this->staff), $role)->assertRedirect()->assertSessionHasNoErrors();

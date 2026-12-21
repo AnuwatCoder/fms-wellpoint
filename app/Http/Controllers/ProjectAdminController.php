@@ -14,6 +14,7 @@ use App\Services\ActivityService;
 use App\Services\ChallengeService;
 use App\Services\ProjectAudit;
 use App\Services\RewardService;
+use App\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +64,10 @@ class ProjectAdminController extends Controller
             return $this->rewards($request);
         }
 
+        if ($model instanceof HealthActivity && $request->boolean('participation')) {
+            return $this->participationForm($request);
+        }
+
         $statuses = match ($section) {
             'activities' => ['draft' => 'ฉบับร่าง', 'published' => 'เผยแพร่', 'archived' => 'เก็บเข้าคลัง'],
             'challenges' => ['draft' => 'ฉบับร่าง', 'published' => 'เผยแพร่', 'completed' => 'สิ้นสุด', 'cancelled' => 'ยกเลิก'],
@@ -108,6 +113,37 @@ class ProjectAdminController extends Controller
             'category' => $category, 'total' => $total, 'activeKey' => $activeKey, 'active' => $active, 'other' => $other,
             'items' => $query->paginate(pageName: $reviews ? 'reviews' : 'page')->withQueryString(),
             'filters' => $request->only(self::CATALOGUE_FILTERS),
+        ]);
+    }
+
+    /** @return Builder<User> */
+    private function eligibleParticipants(User $actor): Builder
+    {
+        return User::query()->where('status', 'active')->whereNotNull('approved_at')->whereKeyNot($actor->id)
+            ->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', '!=', UserRole::Staff->value));
+    }
+
+    private function participationForm(Request $request): View
+    {
+        $request->validate(['q' => 'nullable|string|max:120', 'member' => 'nullable|integer|min:1']);
+        $actor = $this->member($request);
+        $search = $request->string('q')->trim()->toString();
+        $participants = $this->eligibleParticipants($actor);
+        $selected = $request->integer('member')
+            ? (clone $participants)->with('department:id,name')->findOrFail($request->integer('member'))
+            : null;
+
+        return view('project.activity-participation', [
+            'search' => $search,
+            'selected' => $selected,
+            'members' => (clone $participants)->with('department:id,name')
+                ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                    ->whereLike('name', "%{$search}%")
+                    ->orWhereLike('email', "%{$search}%")
+                    ->orWhereLike('employee_no', "%{$search}%")))
+                ->orderBy('name')->orderBy('id')->paginate()->withQueryString(),
+            'activities' => ActivityService::openActivities()->with('category:id,name')->orderBy('name')->orderBy('id')
+                ->get(['id', 'activity_category_id', 'name', 'points', 'frequency']),
         ]);
     }
 
@@ -344,6 +380,30 @@ class ProjectAdminController extends Controller
             $start => $request->date($start, 'Y-m-d', $zone)?->toImmutable()->startOfDay()->utc(),
             $end => $request->date($end, 'Y-m-d', $zone)?->toImmutable()->endOfDay()->utc(),
         ];
+    }
+
+    public function participate(Request $request, ActivityService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'request_id' => 'required|uuid',
+            'member_id' => 'required|integer|min:1',
+            'health_activity_id' => 'required|integer|min:1',
+            'note' => 'nullable|string|max:500',
+        ]);
+        $actor = $this->member($request);
+        $service->recordParticipation(
+            $actor,
+            (int) $data['member_id'],
+            (int) $data['health_activity_id'],
+            $data['request_id'],
+            $data['note'] ?? null,
+        );
+
+        return to_route('project.admin', [
+            'section' => 'activities',
+            'participation' => 1,
+            'member' => $data['member_id'],
+        ])->with('success', 'เพิ่มการเข้าร่วมกิจกรรมเรียบร้อยแล้ว');
     }
 
     public function review(Request $request, int $submission, ActivityService $service): RedirectResponse

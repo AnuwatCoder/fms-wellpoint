@@ -18,7 +18,7 @@
 - PHPUnit: 47 tests passed with 153 assertions.
 - Larastan/PHPStan: 0 errors at the configured project level (run with a 1 GB CLI memory limit).
 - Laravel Pint: passed after formatting the complete non-Git workspace.
-- Vite production build: passed; Noto Sans Thai assets are bundled locally.
+- Production frontend build: passed; Noto Sans Thai assets are bundled locally.
 - Composer audit: no known security vulnerability advisories.
 - npm audit: 0 vulnerabilities.
 - Fresh in-memory SQLite migrations and seed assertions passed. No destructive migration was run against the configured PostgreSQL database.

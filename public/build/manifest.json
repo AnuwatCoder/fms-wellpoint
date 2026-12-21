@@ -1,51 +1,86 @@
 {
-  "_local-ocr-BhVBj3Dn.js": {
-    "file": "assets/local-ocr-BhVBj3Dn.js",
-    "name": "local-ocr"
-  },
-  "node_modules/jsqr/dist/jsQR.js": {
-    "file": "assets/jsQR-BTENlQwQ.js",
-    "name": "jsQR",
-    "src": "node_modules/jsqr/dist/jsQR.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_local-ocr-BhVBj3Dn.js"
-    ]
-  },
+  "_format": "tailwind-cli-esbuild",
+  "_version": "b85db0d83110",
   "resources/css/app.css": {
-    "file": "assets/app-Bj35XJ-0.css",
-    "name": "app",
-    "names": [
-      "app.css"
-    ],
-    "src": "resources/css/app.css",
-    "isEntry": true
+    "file": "assets/app.css",
+    "imports": [],
+    "isEntry": true,
+    "version": "e1dab5ef4cc8"
   },
   "resources/js/app.js": {
-    "file": "assets/app-C8206zd5.js",
-    "name": "app",
-    "src": "resources/js/app.js",
-    "isEntry": true,
+    "file": "assets/app.js",
     "imports": [
-      "_local-ocr-BhVBj3Dn.js"
+      "assets/chunks/chunk-PHKIAKHS.js",
+      "assets/chunks/chunk-V7NE5PFO.js",
+      "assets/chunks/jsQR-Y55LZNNS.js"
     ],
-    "dynamicImports": [
-      "node_modules/jsqr/dist/jsQR.js"
-    ]
+    "version": "a6fc3cf2b89b",
+    "isEntry": true
   },
   "resources/js/offline.js": {
-    "file": "assets/offline-DiAKSLPB.js",
-    "name": "offline",
-    "src": "resources/js/offline.js",
-    "isEntry": true,
+    "file": "assets/offline.js",
     "imports": [
-      "_local-ocr-BhVBj3Dn.js"
-    ]
+      "assets/chunks/chunk-PHKIAKHS.js",
+      "assets/chunks/chunk-V7NE5PFO.js"
+    ],
+    "version": "f349e8c92461",
+    "isEntry": true
   },
   "resources/js/passkeys.js": {
-    "file": "assets/passkeys-CsxEE3hN.js",
-    "name": "passkeys",
-    "src": "resources/js/passkeys.js",
+    "file": "assets/passkeys.js",
+    "imports": [
+      "assets/chunks/chunk-PHKIAKHS.js"
+    ],
+    "version": "72360988d47d",
     "isEntry": true
-  }
+  },
+  "assets/chunks/chunk-PHKIAKHS.js": {
+    "file": "assets/chunks/chunk-PHKIAKHS.js",
+    "imports": [],
+    "version": "fce38a03dea3"
+  },
+  "assets/chunks/chunk-V7NE5PFO.js": {
+    "file": "assets/chunks/chunk-V7NE5PFO.js",
+    "imports": [
+      "assets/chunks/chunk-PHKIAKHS.js"
+    ],
+    "version": "fd95c3ad603c"
+  },
+  "assets/chunks/jsQR-Y55LZNNS.js": {
+    "file": "assets/chunks/jsQR-Y55LZNNS.js",
+    "imports": [
+      "assets/chunks/chunk-PHKIAKHS.js"
+    ],
+    "version": "6a52b2abeb8b"
+  },
+  "_assets": [
+    {
+      "file": "assets/app.css",
+      "version": "e1dab5ef4cc8"
+    },
+    {
+      "file": "assets/app.js",
+      "version": "a6fc3cf2b89b"
+    },
+    {
+      "file": "assets/chunks/chunk-PHKIAKHS.js",
+      "version": "fce38a03dea3"
+    },
+    {
+      "file": "assets/chunks/chunk-V7NE5PFO.js",
+      "version": "fd95c3ad603c"
+    },
+    {
+      "file": "assets/chunks/jsQR-Y55LZNNS.js",
+      "version": "6a52b2abeb8b"
+    },
+    {
+      "file": "assets/offline.js",
+      "version": "f349e8c92461"
+    },
+    {
+      "file": "assets/passkeys.js",
+      "version": "72360988d47d"
+    }
+  ]
 }

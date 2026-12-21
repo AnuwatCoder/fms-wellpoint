@@ -101,9 +101,9 @@
 <script type="module">
     try {
         const manifest = await (await fetch('/build/manifest.json')).json();
-        const file = manifest['resources/js/offline.js'].file;
-        if (!/^assets\/[\w.-]+\.js$/.test(file)) throw new Error();
-        await import('/build/' + file);
+        const entry = manifest['resources/js/offline.js'];
+        if (!/^assets\/(?:[\w.-]+\/)*[\w.-]+\.js$/.test(entry?.file) || !/^[a-f0-9]{12}$/.test(entry?.version)) throw new Error();
+        await import(`/build/${entry.file}?v=${entry.version}`);
     } catch {
         document.getElementById('state').textContent = 'ยังไม่พร้อมใช้งาน';
         document.getElementById('message').textContent = 'เชื่อมต่ออินเทอร์เน็ตแล้วเปิดแอปใหม่เพื่อดาวน์โหลดโหมดออฟไลน์';

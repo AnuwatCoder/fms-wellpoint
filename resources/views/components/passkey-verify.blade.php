@@ -1,3 +1,5 @@
+@use('App\Support\Asset')
+
 @props([
     'optionsRoute' => 'passkey.login-options',
     'submitRoute' => 'passkey.login',
@@ -7,7 +9,7 @@
 ])
 
 @assets
-@vite('resources/js/passkeys.js')
+    <script type="module" src="{{ Asset::url('resources/js/passkeys.js') }}"></script>
 @endassets
 
 <div

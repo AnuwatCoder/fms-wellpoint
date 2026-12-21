@@ -18,6 +18,7 @@
     <x-slot:actions>
         <div class="flex flex-wrap items-center gap-2">
             @if ($section === 'activities')
+                <flux:button icon="user-plus" :href="route('project.admin', ['activities', 'participation' => 1])" class="min-h-11">เพิ่มการเข้าร่วม</flux:button>
                 <flux:button icon="tag" :href="route('project.admin', 'categories')" class="min-h-11">หมวดหมู่</flux:button>
             @endif
             <flux:button variant="primary" icon="plus" class="min-h-11" :href="route('project.admin', [$section, 'create' => 1, ...($category && !$reviews ? ['category' => $category] : [])])">

@@ -71,17 +71,25 @@ test('installation caches the offline entry and its shared code without member r
     const sw = worker(async path => {
         assert.equal(path, '/build/manifest.json');
         return Response.json({
-            'resources/js/offline.js': { file: 'assets/offline.js', imports: ['shared'] },
-            shared: { file: 'assets/ocr.js' },
-            'resources/js/app.js': { file: 'assets/app.js' },
+            'resources/js/offline.js': { file: 'assets/offline.js', imports: ['assets/chunks/ocr.js'], version: '111111111111' },
+            'assets/chunks/ocr.js': { file: 'assets/chunks/ocr.js', imports: [], version: '222222222222' },
+            'resources/js/app.js': { file: 'assets/app.js', imports: [], version: '333333333333' },
         });
     });
     await sw.dispatch('install');
-    for (const path of ['/offline.html', '/offline-store.js', '/build/assets/offline.js', '/build/assets/ocr.js']) {
+    for (const path of ['/offline.html', '/offline-store.js', '/build/assets/offline.js?v=111111111111', '/build/assets/chunks/ocr.js?v=222222222222']) {
         assert.ok(sw.saved.includes(origin + path));
     }
-    assert.ok(!sw.saved.includes(origin + '/build/assets/app.js'));
+    assert.ok(!sw.saved.some(path => path.includes('/build/assets/app.js')));
     assert.ok(!sw.saved.some(path => path.includes('/pwa/')));
+});
+
+test('installation rejects manifest paths that can escape the build directory', async () => {
+    const sw = worker(async () => Response.json({
+        'resources/js/offline.js': { file: 'assets/../private.js', imports: [], version: '111111111111' },
+    }));
+
+    await assert.rejects(sw.dispatch('install'), /Missing offline build/);
 });
 
 test('only evidence sync events trigger uploads and only local logout clears the offline database', async () => {

@@ -17,7 +17,7 @@ Smart Health Bank สำหรับโครงการส่งเสริ�
 - Laravel Fortify authentication พร้อม email verification, 2FA และ Passkey
 - Spatie Laravel Permission 8
 - PostgreSQL สำหรับ production; SQLite in-memory สำหรับ automated tests
-- Vite Plus และ npm
+- Tailwind CLI, esbuild และ npm
 
 ## Quick start
 
