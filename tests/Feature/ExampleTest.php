@@ -10,7 +10,7 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_page_presents_the_health_bank_and_phase_boundary(): void
+    public function test_home_page_presents_the_health_bank_and_bottom_navigation(): void
     {
         $response = $this->get(route('home'));
 
@@ -19,7 +19,8 @@ class ExampleTest extends TestCase
             ->assertSeeText([__('Light'), __('Dark'), __('System')])
             ->assertSee('ทุกก้าวมีความหมาย')
             ->assertSee('ข้อมูลสุขภาพเป็นของคุณ')
-            ->assertSee('Phase 6.3');
+            ->assertSeeInOrder(['</main>', 'aria-label="เมนูหลัก"'], false)
+            ->assertDontSee('lg:static', false);
     }
 
     public function test_signed_in_members_can_open_the_dashboard_from_home(): void

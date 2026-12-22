@@ -28,6 +28,7 @@ class LoadingScreenTest extends TestCase
         $response
             ->assertOk()
             ->assertSee('data-app-loading-screen', false)
+            ->assertSee('x-cloak', false)
             ->assertSee('กำลังโหลด WellPoint');
     }
 

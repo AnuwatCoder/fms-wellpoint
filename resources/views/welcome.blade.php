@@ -4,54 +4,12 @@
         @include('partials.head', ['title' => 'Smart Health Bank'])
         <meta name="description" content="FMS WellPoint ระบบ Smart Health Bank สำหรับบุคลากรคณะวิทยาการจัดการ มหาวิทยาลัยสงขลานครินทร์ บันทึกก้าวเดินและสะสม WellPoint">
     </head>
-    <body class="health-background min-h-screen pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <body class="health-background min-h-screen pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
         <x-loading-screen />
 
         <header class="sticky top-0 z-50 border-b border-white/60 bg-[#f3f7f6]/80 backdrop-blur-xl dark:border-white/5 dark:bg-slate-950/80">
             <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
                 <x-app-logo href="{{ route('home') }}" class="min-h-11 min-w-0 me-0 [&>div:last-child]:text-base [&>div:last-child]:font-bold" />
-
-                <nav
-                    aria-label="เมนูหลัก"
-                    class="health-tabs lg:static lg:gap-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:dark:bg-transparent"
-                    x-data="{
-                        current: 'concept',
-                        update() {
-                            const threshold = window.innerHeight * 0.35
-                            const stepsTop = document.getElementById('how-it-works').getBoundingClientRect().top
-                            const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-                            if (atBottom && stepsTop > 0 && location.hash === '#how-it-works') {
-                                this.current = 'how-it-works'
-                            } else if (window.scrollY < 2 && location.hash !== '#privacy') {
-                                this.current = 'concept'
-                            } else if (atBottom || document.getElementById('privacy').getBoundingClientRect().top < threshold) {
-                                this.current = 'privacy'
-                            } else {
-                                this.current = stepsTop < threshold ? 'how-it-works' : 'concept'
-                            }
-                        }
-                    }"
-                    x-init="update()"
-                    @scroll.window.debounce.80ms="update()"
-                    @hashchange.window="update()"
-                    @resize.window.debounce="update()"
-                >
-                    @foreach ([
-                        ['concept', 'house', 'หน้าแรก'],
-                        ['how-it-works', 'footprints', 'วิธีสะสมแต้ม'],
-                        ['privacy', 'shield-check', 'ความเป็นส่วนตัว'],
-                    ] as [$section, $icon, $label])
-                        <a
-                            href="#{{ $section }}"
-                            @click="current = '{{ $section }}'"
-                            :aria-current="current === '{{ $section }}' ? 'location' : null"
-                            class="lg:min-h-11 lg:flex-auto lg:text-sm"
-                        >
-                            <flux:icon :name="$icon" class="size-5.5 lg:hidden" />
-                            {{ $label }}
-                        </a>
-                    @endforeach
-                </nav>
 
                 <div class="flex shrink-0 items-center gap-2">
                     <x-appearance-menu />
@@ -169,6 +127,47 @@
         <footer class="px-4 py-7 text-center text-sm text-slate-500 dark:text-slate-400">
             FMS WellPoint · Smart Health Bank · <a href="{{ route('privacy.notice') }}" class="font-semibold text-brand-700 hover:underline dark:text-brand-300">ประกาศความเป็นส่วนตัว</a>
         </footer>
+
+        <nav
+            aria-label="เมนูหลัก"
+            class="health-tabs"
+            x-data="{
+                current: 'concept',
+                update() {
+                    const threshold = window.innerHeight * 0.35
+                    const stepsTop = document.getElementById('how-it-works').getBoundingClientRect().top
+                    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+                    if (atBottom && stepsTop > 0 && location.hash === '#how-it-works') {
+                        this.current = 'how-it-works'
+                    } else if (window.scrollY < 2 && location.hash !== '#privacy') {
+                        this.current = 'concept'
+                    } else if (atBottom || document.getElementById('privacy').getBoundingClientRect().top < threshold) {
+                        this.current = 'privacy'
+                    } else {
+                        this.current = stepsTop < threshold ? 'how-it-works' : 'concept'
+                    }
+                }
+            }"
+            x-init="update()"
+            @scroll.window.debounce.80ms="update()"
+            @hashchange.window="update()"
+            @resize.window.debounce="update()"
+        >
+            @foreach ([
+                ['concept', 'house', 'หน้าแรก'],
+                ['how-it-works', 'footprints', 'วิธีสะสมแต้ม'],
+                ['privacy', 'shield-check', 'ความเป็นส่วนตัว'],
+            ] as [$section, $icon, $label])
+                <a
+                    href="#{{ $section }}"
+                    @click="current = '{{ $section }}'"
+                    :aria-current="current === '{{ $section }}' ? 'location' : null"
+                >
+                    <flux:icon :name="$icon" class="size-5.5" />
+                    {{ $label }}
+                </a>
+            @endforeach
+        </nav>
 
         <x-pwa-status />
         @fluxScripts

@@ -1,6 +1,7 @@
 @persist('app-loading-screen')
     <div
         data-app-loading-screen
+        x-cloak
         role="status"
         aria-live="polite"
         aria-label="กำลังโหลด WellPoint"
